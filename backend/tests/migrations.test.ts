@@ -5,6 +5,10 @@ const migrationSql = readFileSync(
   resolve(__dirname, '../sql/migrations/001_multihospital_foundation.sql'),
   'utf8',
 );
+const rolesMigrationSql = readFileSync(
+  resolve(__dirname, '../sql/migrations/002_add_viewer_role.sql'),
+  'utf8',
+);
 
 describe('multi-hospital foundation migration draft', () => {
   it('adds a nullable tenant key without recreating or backfilling legacy equipment', () => {
@@ -33,5 +37,10 @@ describe('multi-hospital foundation migration draft', () => {
   it('preserves nullable legacy status while adding Out of Service', () => {
     expect(migrationSql).toMatch(/MODIFY COLUMN status[\s\S]*?NULL DEFAULT 'Available'/i);
     expect(migrationSql).toMatch(/'Out of Service'/);
+  });
+
+  it('adds the Viewer role without deleting or rewriting existing memberships', () => {
+    expect(rolesMigrationSql).toMatch(/MODIFY COLUMN role ENUM[\s\S]*'Viewer'/i);
+    expect(rolesMigrationSql).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE)\b/i);
   });
 });

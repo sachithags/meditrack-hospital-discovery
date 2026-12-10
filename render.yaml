@@ -23,3 +23,5 @@ services:
         value: "true"
       - key: CLIENT_URL
         sync: false
+      - key: HOSPITAL_REGISTRATION_SECRET
+        sync: false

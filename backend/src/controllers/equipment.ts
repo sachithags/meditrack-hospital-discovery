@@ -39,12 +39,17 @@ const toEquipment = (row: EquipmentRow): Equipment => ({
   days_overdue: Number(row.days_overdue),
 });
 
-const getEquipmentById = async (id: number): Promise<Equipment | null> => {
+const getEquipmentById = async (id: number, hospitalId: number, departmentName: string | null): Promise<Equipment | null> => {
   const [rows] = await pool.execute<EquipmentRow[]>(
-    equipmentSelect + ' WHERE id = ?',
-    [id],
+    equipmentSelect + ' WHERE hospital_id = ? AND id = ? AND (? IS NULL OR department = ?)',
+    [hospitalId, id, departmentName, departmentName],
   );
   return rows.length > 0 ? toEquipment(rows[0]) : null;
+};
+
+const getHospitalContext = (req: Request): { hospitalId: number; role: string; departmentName: string | null } => {
+  if (!req.hospitalContext) throw new AppError('FORBIDDEN', 403, 'A hospital membership is required.');
+  return req.hospitalContext;
 };
 
 const readId = (value: unknown): number => {
@@ -94,6 +99,7 @@ const throwDuplicateError = (): never => {
 };
 
 export const listEquipment = async (req: Request, res: Response): Promise<void> => {
+  const context = getHospitalContext(req);
   const parsed = listEquipmentQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     throw new AppError(
@@ -108,9 +114,9 @@ export const listEquipment = async (req: Request, res: Response): Promise<void> 
   const overdue = parsed.data.overdue === 'true' ? 1 : 0;
   const [rows] = await pool.execute<EquipmentRow[]>(
     equipmentSelect +
-      ' WHERE (? IS NULL OR status = ?) AND (? = 0 OR (maintenance_due IS NOT NULL AND maintenance_due < CURDATE()))' +
+      ' WHERE hospital_id = ? AND (? IS NULL OR department = ?) AND (? IS NULL OR status = ?) AND (? = 0 OR (maintenance_due IS NOT NULL AND maintenance_due < CURDATE()))' +
       ' ORDER BY maintenance_due IS NULL, maintenance_due ASC, id DESC',
-    [status, status, overdue],
+    [context.hospitalId, context.role === 'Department Manager' ? context.departmentName : null, context.role === 'Department Manager' ? context.departmentName : null, status, status, overdue],
   );
 
   const data = rows.map(toEquipment);
@@ -123,7 +129,8 @@ export const listEquipment = async (req: Request, res: Response): Promise<void> 
 };
 
 export const getEquipment = async (req: Request, res: Response): Promise<void> => {
-  const item = await getEquipmentById(readId(req.params.id));
+  const context = getHospitalContext(req);
+  const item = await getEquipmentById(readId(req.params.id), context.hospitalId, context.role === 'Department Manager' ? context.departmentName : null);
   if (!item) {
     throw new AppError('NOT_FOUND', 404, 'Equipment not found.');
   }
@@ -132,11 +139,16 @@ export const getEquipment = async (req: Request, res: Response): Promise<void> =
 };
 
 export const createEquipment = async (req: Request, res: Response): Promise<void> => {
+  const context = getHospitalContext(req);
   const input = parseBody(req.body, createEquipmentSchema);
+  if (context.role === 'Department Manager' && input.department !== context.departmentName) {
+    throw new AppError('FORBIDDEN', 403, 'You can only manage equipment in your assigned department.');
+  }
   try {
     const [result] = await pool.execute<ResultSetHeader>(
-      'INSERT INTO equipment (name, serial_number, category, location, department, status, maintenance_due, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO equipment (hospital_id, name, serial_number, category, location, department, status, maintenance_due, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
+        context.hospitalId,
         input.name,
         input.serial_number,
         input.category,
@@ -147,7 +159,7 @@ export const createEquipment = async (req: Request, res: Response): Promise<void
         input.notes ?? null,
       ],
     );
-    const item = await getEquipmentById(result.insertId);
+    const item = await getEquipmentById(result.insertId, context.hospitalId, context.role === 'Department Manager' ? context.departmentName : null);
     if (!item) {
       throw new AppError('INTERNAL', 500, 'An unexpected error occurred.');
     }
@@ -162,11 +174,15 @@ export const createEquipment = async (req: Request, res: Response): Promise<void
 };
 
 export const updateEquipment = async (req: Request, res: Response): Promise<void> => {
+  const context = getHospitalContext(req);
   const id = readId(req.params.id);
   const input = parseBody(req.body, updateEquipmentSchema);
+  if (context.role === 'Department Manager' && input.department !== context.departmentName) {
+    throw new AppError('FORBIDDEN', 403, 'You can only manage equipment in your assigned department.');
+  }
   try {
     const [result] = await pool.execute<ResultSetHeader>(
-      'UPDATE equipment SET name = ?, serial_number = ?, category = ?, location = ?, department = ?, status = ?, maintenance_due = ?, notes = ? WHERE id = ?',
+      'UPDATE equipment SET name = ?, serial_number = ?, category = ?, location = ?, department = ?, status = ?, maintenance_due = ?, notes = ? WHERE id = ? AND hospital_id = ? AND (? IS NULL OR department = ?)',
       [
         input.name,
         input.serial_number,
@@ -177,15 +193,18 @@ export const updateEquipment = async (req: Request, res: Response): Promise<void
         input.maintenance_due ?? null,
         input.notes ?? null,
         id,
+        context.hospitalId,
+        context.role === 'Department Manager' ? context.departmentName : null,
+        context.role === 'Department Manager' ? context.departmentName : null,
       ],
     );
     if (result.affectedRows === 0) {
-      const existing = await getEquipmentById(id);
+      const existing = await getEquipmentById(id, context.hospitalId, context.role === 'Department Manager' ? context.departmentName : null);
       if (!existing) {
         throw new AppError('NOT_FOUND', 404, 'Equipment not found.');
       }
     }
-    const item = await getEquipmentById(id);
+    const item = await getEquipmentById(id, context.hospitalId, context.role === 'Department Manager' ? context.departmentName : null);
     if (!item) {
       throw new AppError('NOT_FOUND', 404, 'Equipment not found.');
     }
@@ -200,8 +219,12 @@ export const updateEquipment = async (req: Request, res: Response): Promise<void
 };
 
 export const deleteEquipment = async (req: Request, res: Response): Promise<void> => {
+  const context = getHospitalContext(req);
   const id = readId(req.params.id);
-  const [result] = await pool.execute<ResultSetHeader>('DELETE FROM equipment WHERE id = ?', [id]);
+  const [result] = await pool.execute<ResultSetHeader>(
+    'DELETE FROM equipment WHERE id = ? AND hospital_id = ? AND (? IS NULL OR department = ?)',
+    [id, context.hospitalId, context.role === 'Department Manager' ? context.departmentName : null, context.role === 'Department Manager' ? context.departmentName : null],
+  );
   if (result.affectedRows === 0) {
     throw new AppError('NOT_FOUND', 404, 'Equipment not found.');
   }

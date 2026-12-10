@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: MediTrack API
   version: 1.0.0
-  description: Hospital equipment inventory and maintenance API.
+  description: Hospital operations API with session authentication and hospital-scoped equipment inventory.
 servers:
   - url: http://localhost:4000
     description: Local development server
@@ -74,8 +74,15 @@ paths:
         '500':
           $ref: '#/components/responses/ApiError'
   /api/equipment:
+    parameters:
+      - in: header
+        name: x-hospital-id
+        required: true
+        schema: { type: integer, minimum: 1 }
+        description: Hospital selected by the authenticated user. The backend verifies active membership.
     get:
       summary: List equipment
+      security: [{ cookieSession: [] }]
       parameters:
         - in: query
           name: status
@@ -105,10 +112,15 @@ paths:
                           count: { type: integer }
         '400':
           $ref: '#/components/responses/ApiError'
+        '401':
+          $ref: '#/components/responses/ApiError'
+        '403':
+          $ref: '#/components/responses/ApiError'
         '500':
           $ref: '#/components/responses/ApiError'
     post:
       summary: Create equipment
+      security: [{ cookieSession: [] }]
       requestBody:
         required: true
         content:
@@ -127,18 +139,28 @@ paths:
                       data: { $ref: '#/components/schemas/Equipment' }
         '400':
           $ref: '#/components/responses/ApiError'
+        '401':
+          $ref: '#/components/responses/ApiError'
+        '403':
+          $ref: '#/components/responses/ApiError'
         '409':
           $ref: '#/components/responses/ApiError'
         '500':
           $ref: '#/components/responses/ApiError'
   /api/equipment/{id}:
     parameters:
+      - in: header
+        name: x-hospital-id
+        required: true
+        schema: { type: integer, minimum: 1 }
+        description: Hospital selected by the authenticated user. The backend verifies active membership.
       - in: path
         name: id
         required: true
         schema: { type: integer, minimum: 1 }
     get:
       summary: Get one equipment item
+      security: [{ cookieSession: [] }]
       responses:
         '200':
           description: Equipment item
@@ -152,12 +174,17 @@ paths:
                       data: { $ref: '#/components/schemas/Equipment' }
         '400':
           $ref: '#/components/responses/ApiError'
+        '401':
+          $ref: '#/components/responses/ApiError'
+        '403':
+          $ref: '#/components/responses/ApiError'
         '404':
           $ref: '#/components/responses/ApiError'
         '500':
           $ref: '#/components/responses/ApiError'
     put:
       summary: Replace an equipment item
+      security: [{ cookieSession: [] }]
       requestBody:
         required: true
         content:
@@ -176,6 +203,10 @@ paths:
                       data: { $ref: '#/components/schemas/Equipment' }
         '400':
           $ref: '#/components/responses/ApiError'
+        '401':
+          $ref: '#/components/responses/ApiError'
+        '403':
+          $ref: '#/components/responses/ApiError'
         '404':
           $ref: '#/components/responses/ApiError'
         '409':
@@ -184,6 +215,7 @@ paths:
           $ref: '#/components/responses/ApiError'
     delete:
       summary: Delete an equipment item
+      security: [{ cookieSession: [] }]
       responses:
         '200':
           description: Equipment deleted
@@ -200,6 +232,10 @@ paths:
                         properties:
                           id: { type: integer }
         '400':
+          $ref: '#/components/responses/ApiError'
+        '401':
+          $ref: '#/components/responses/ApiError'
+        '403':
           $ref: '#/components/responses/ApiError'
         '404':
           $ref: '#/components/responses/ApiError'
@@ -270,16 +306,39 @@ components:
             official_email: { type: [string, 'null'], format: email }
             time_zone: { type: string, default: UTC }
     Equipment:
-      allOf:
-        - $ref: '#/components/schemas/EquipmentInput'
-        - type: object
-          required: [id, created_at, updated_at, is_overdue, days_overdue]
-          properties:
-            id: { type: integer }
-            created_at: { type: string }
-            updated_at: { type: string }
-            is_overdue: { type: boolean }
-            days_overdue: { type: integer, minimum: 0 }
+      type: object
+      required: [id, name, serial_number, category, location, department, status, maintenance_due, notes, created_at, updated_at, is_overdue, days_overdue]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        serial_number: { type: string }
+        category: { type: string, enum: [MRI, Ventilator, ECG, X-Ray, Other] }
+        location: { type: string }
+        department: { type: string }
+        status:
+          oneOf:
+            - type: string
+              enum: [Available, In Use, Under Maintenance]
+            - type: 'null'
+        maintenance_due:
+          oneOf:
+            - type: string
+              format: date
+            - type: 'null'
+        notes:
+          oneOf:
+            - type: string
+            - type: 'null'
+        created_at:
+          oneOf:
+            - type: string
+            - type: 'null'
+        updated_at:
+          oneOf:
+            - type: string
+            - type: 'null'
+        is_overdue: { type: boolean }
+        days_overdue: { type: integer, minimum: 0 }
     ApiError:
       type: object
       required: [success, error]
@@ -289,7 +348,7 @@ components:
           type: object
           required: [code, message, details]
           properties:
-            code: { type: string, enum: [VALIDATION_ERROR, NOT_FOUND, DUPLICATE, INTERNAL] }
+            code: { type: string, enum: [VALIDATION_ERROR, NOT_FOUND, DUPLICATE, INTERNAL, UNAUTHORIZED, FORBIDDEN, RATE_LIMITED] }
             message: { type: string }
             details:
               type: array

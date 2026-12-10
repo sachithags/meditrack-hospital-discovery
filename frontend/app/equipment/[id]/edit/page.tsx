@@ -23,9 +23,9 @@ export default function EditEquipmentPage() {
 
   return (
     <main className="content" style={{ maxWidth: 1050 }}>
-      <div className="crumb" style={{ marginBottom: 26 }}><Link href="/">Equipment dashboard</Link> &nbsp;/&nbsp; Edit equipment</div>
+      <div className="crumb" style={{ marginBottom: 26 }}><Link href="/dashboard">Equipment dashboard</Link> &nbsp;/&nbsp; Edit equipment</div>
       <div className="page-head"><div><div className="eyebrow">Inventory record</div><h1 className="page-title">Edit equipment</h1><p className="page-subtitle">Update equipment details and maintenance information.</p></div></div>
-      {error ? <div className="error-card" role="alert">{error}</div> : !item ? <div className="loading-state" role="status">Loading equipment…</div> : <EquipmentForm key={item.id} initial={item} submitLabel="Save changes" onSubmit={async (input) => { await updateEquipment(item.id, input); router.push('/'); }} />}
+      {error ? <div className="error-card" role="alert">{error}</div> : !item ? <div className="loading-state" role="status">Loading equipment…</div> : <EquipmentForm key={item.id} initial={item} submitLabel="Save changes" onSubmit={async (input) => { await updateEquipment(item.id, input); router.push('/dashboard'); }} />}
     </main>
   );
 }

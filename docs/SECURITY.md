@@ -9,13 +9,14 @@
 - TiDB TLS with a configured CA, TLS 1.2 minimum, and certificate verification enabled.
 - `.env` files are ignored by Git; the private backend `.env` is not tracked.
 - Auth code now hashes passwords with bcryptjs, stores only SHA-256 hashes of random session tokens, issues 12-hour HttpOnly cookies, requires allowed browser origins for state-changing auth requests, and rate-limits login/onboarding attempts.
+- Equipment endpoints now require a session and verified membership in the `x-hospital-id` context; SQL reads/writes are scoped to that hospital, and Department Managers are constrained to their assigned department.
 
 ## Critical gaps
 
-- The equipment API remains unauthenticated and unscoped. Do not deploy it publicly.
+- Equipment routes now enforce auth and hospital scope in code, but cannot run against the current production schema before the isolated migration is applied and database-backed cross-tenant tests pass. Do not deploy until those checks complete.
 - The identity migration has not been applied; auth routes cannot yet be integration-tested against TiDB.
-- There is no verified tenant isolation on equipment or other operational APIs.
-- Auth tests currently mock the database and cover only input/origin/session rejection boundaries; login, registration, logout, session expiry, membership isolation, and role permissions still need isolated-database integration tests.
+- Equipment tenant scoping has mocked route coverage but has not yet been verified against a migrated database. Other operational modules are not implemented.
+- Auth/tenant tests mock the database and verify boundary decisions and query scoping; credential lifecycle and cross-tenant behavior still need isolated-database integration tests.
 - The rate limiter is in-process and must be replaced or backed by shared storage before horizontal multi-instance deployment.
 - The existing equipment table has no hospital relationship.
 - Deployment and production security have not been verified.
@@ -23,8 +24,8 @@
 ## Required before public deployment
 
 - Complete isolated-database integration testing of password hashing, secure session cookies, login rate limiting, and initial-admin onboarding.
-- Enforce role and hospital membership on every protected backend action.
-- Add CSRF protection for cookie-authenticated state changes and validate allowed origins.
+- Extend backend role and hospital membership checks to every future protected module.
+- Complete origin/CSRF behavior tests for cookie-authenticated state changes.
 - Use least-privilege database accounts for runtime and migrations.
 - Add audit events for sensitive administrative and operational changes.
 - Test cross-hospital access denial and secret redaction.

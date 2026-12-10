@@ -7,10 +7,10 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 ## Existing files
 
 - Backend: `backend/package.json`, `backend/package-lock.json`, `backend/tsconfig.json`, `backend/.env.example`, `backend/sql/schema.sql`, `backend/sql/seed.sql`
-- Backend source: `backend/src/index.ts`, `app.ts`, `db.ts`, `types/index.ts`, `validators/equipment.ts`, `controllers/equipment.ts`, `routes/equipment.ts`, `middleware/errorHandler.ts`
-- Backend tests: `backend/jest.config.cjs`, `backend/tests/equipment.test.ts`
+- Backend source: Express app/database, equipment and auth controllers/routes, password/session helpers, auth/origin/error middleware, validators, and guarded migration runner.
+- Backend tests: equipment routes, auth/authorization boundaries, and migration safety (`backend/tests/`).
 - Frontend: `frontend/package.json`, `frontend/package-lock.json`, `frontend/.env.example`, `frontend/tsconfig.json`, `frontend/next.config.ts`, `frontend/postcss.config.mjs`, `frontend/next-env.d.ts`, `frontend/vercel.json`
-- Frontend source: `frontend/app/`, `frontend/components/`, `frontend/lib/`
+- Frontend source: landing, login, hospital registration/selection, protected dashboard, equipment forms, auth gate, reusable components, and API client.
 - Root docs/config: `README.md`, `openapi.yaml`, `render.yaml`, `.gitignore`, `PROJECT_STATUS.md`
 - Engineering docs: `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `docs/DESIGN.md`
 - Planning/design docs: `PROJECT_ROADMAP.md`, `docs/DESIGN_SYSTEM.md`
@@ -19,29 +19,29 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 
 - The existing `equipment` schema has a unique serial number and the `idx_status` and `idx_maintenance_due` indexes.
 - `seed.sql` contains 30 distinct serial numbers. It ends with `ON DUPLICATE KEY UPDATE`; rerunning it can update existing rows with those serials. It has not been run during this project work.
-- Backend API implements `/health` and the five equipment CRUD routes, prepared SQL, Zod validation, status and overdue filters, SQL overdue calculations, CORS, and centralized errors.
+- Backend API implements health, authentication, and equipment routes. Equipment routes require a valid session and active membership for the supplied hospital context; every equipment query is scoped by `hospital_id`, and Department Managers are restricted to their assigned department.
 - Authentication routes now exist for hospital administrator onboarding, login, logout, and current-user membership discovery. They use bcryptjs password hashing, hashed opaque session tokens, HttpOnly cookies, allowed-Origin checks, and rate limiting. These routes require the additive identity migration and `HOSPITAL_REGISTRATION_SECRET`; neither the migration nor any onboarding write has been run against TiDB.
 - Backend tests use Jest and Supertest with a mocked pool; they do not contact or mutate TiDB.
 - Frontend dashboard retrieves records from the API and includes summary statistics, search, filters, add/edit forms, delete confirmation, loading/error states, and responsive styling.
 - API response types now reflect nullable `status`, `created_at`, and `updated_at` columns; a legacy null status is rendered as “Not set.” This was fixed in application code without a database migration.
 - README, OpenAPI description, Render Blueprint, Vercel config, and secret/build artifact ignore rules are present.
-- Git was initialized on branch `main`; backend and frontend milestones were committed locally. No remote is configured and nothing has been pushed.
+- Git is on branch `main`; latest commit at inspection was `4526f8a`. No remote is configured and nothing has been pushed. The current implementation increment is uncommitted.
 
 ## Verification completed
 
-- Backend: `npm test` — 14 tests passed, including a nullable-column compatibility test.
+- Backend: `npm test -- --runInBand` — 24 tests passed after local loopback access was enabled. Tests use a mocked SQL pool and do not verify database-backed auth.
 - Backend: `npm run build` — passed.
-- Frontend: `npm run lint` — passed TypeScript checking after nullable response types were updated.
-- Frontend: `npm run build` — passed after nullable response handling was added.
+- Backend: `npm run migrate:plan` — passed; two migrations and 14 statements were listed without opening a database connection.
+- Frontend: `npm run lint` (TypeScript check) — passed.
+- Frontend: `npm run build` — passed after limiting Next.js build workers to two to avoid Windows workspace `EPERM` during parallel `.next` folder creation; routes include `/`, `/login`, `/register`, `/hospitals`, `/dashboard`, and equipment forms.
 - OpenAPI YAML parses successfully.
-- `npm audit --omit=dev`: 0 production dependency vulnerabilities in both apps.
+- Backend `npm audit --omit=dev` — zero reported vulnerabilities. A root-level audit was inapplicable because the root has no lockfile.
 - Root ignore rules exclude `.env` files, `node_modules`, `.next`, `dist`, coverage, and TypeScript build info.
 
 ## Missing or unverified
 
-- Hospital authorization middleware and auth endpoints are implemented but have not been exercised against migrated database tables. Tenant-scoped equipment authorization is not yet wired; the current equipment routes remain unauthenticated and must not be publicly deployed.
-- Frontend login, session persistence, protected routes, and hospital selection.
-- Hospital, department, ward, bed, maintenance, activity, reports, and CSV modules.
+- Authentication and tenant-scoped equipment code have not been exercised against migrated database tables. No isolated DB integration test or browser test has run.
+- Backend modules for departments, wards, beds, maintenance tasks, audit/activity, dashboard metrics, reports, and CSV export.
 - CRUD writes against TiDB; writes remain intentionally untested pending explicit approval.
 - Browser CRUD flow using the live database.
 - GitHub remote, push, deployment account access, and public deployments.
@@ -52,23 +52,40 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 - A fresh TiDB connection with verified TLS succeeded on 2026-12-11. Read-only inspection confirmed `meditrack_db`, the `equipment` table, and 30 records. Live GET API checks also succeeded.
 - The live schema permits NULL for `status`, `created_at`, and `updated_at`. Backend and frontend response types now model those fields as nullable; write validators still require a valid status for new/updated records.
 - The seed upsert can overwrite fields on rows that share a seed serial number; avoid rerunning it against the existing database without reviewing the impact.
-- Full backend dependency audit reports 18 moderate findings in test-only transitive dependencies. Production dependencies have 0 findings. npm reports the remaining fix requires `npm audit fix --force` and a Jest version downgrade; that change was not applied.
-- The current unauthenticated equipment API is not suitable for public deployment. Tenant isolation is not implemented.
+- The current code requires migrations before auth and hospital-scoped equipment routes can query identity/hospital data. Do not deploy until isolated migration and database-backed security tests pass.
+- `.env.migration` is absent. Root `.env` and `backend/.env` exist and are ignored by Git; their contents were not displayed or changed during inspection.
+- Production backup/migration, live CRUD, tenant integration, browser journeys, and deployment remain unverified.
 
 ## Remaining implementation steps
 
-1. Review and explicitly approve the additive Phase A migration proposal in `docs/DATABASE.md`; take and verify a TiDB backup before any DDL.
-2. Identify the real hospital that owns the 30 existing equipment rows and approve their mapping; keep them unassigned until then.
-3. Confirm the password-hashing dependency strategy before installing an additional package for authentication.
-4. Implement authentication, secure sessions, hospital memberships, role checks, and tenant-scoped query services.
-5. Implement departments, wards, beds, maintenance tasks, audit history, reports, and CSV export behind authorization.
-6. Add integration/browser coverage and re-run the complete test/build/security checks.
-7. Provide the intended GitHub repository URL before configuring `origin` or pushing.
-8. Connect Render and Vercel, enter environment values through their private settings, deploy only after security and migration gates, and verify public URLs.
+1. Create an isolated TiDB development database named `meditrack_dev` (not `meditrack_db`) and configure ignored `backend/.env.migration` from its example; never share credentials in chat.
+2. Explicitly approve running migrations against that isolated development database, then validate auth, roles, and tenant isolation with DB-backed tests.
+3. Implement department, ward, bed, maintenance, audit, reports, and CSV modules with integration tests.
+4. Complete browser tests, security review, OpenAPI/docs, and cross-site cookie configuration verification.
+5. Before production DDL, provide exact SQL, verified backup, recovery plan, and legacy-row impact for separate approval. Keep the 30 existing rows unassigned until the real hospital owner is identified.
+6. Provide a GitHub repository URL before remote configuration/push; authorize platform account actions before deployment.
 
 ## Deployment status
 
 Not deployed. Render and Vercel configuration files are prepared; there are no account connections, deployment records, or public URLs.
+
+## Current workspace inspection and tenant/auth increment — 2026-12-11
+
+- Inspected the current source tree, project status/roadmap, README and engineering docs, SQL/migration files and runner, app configs, package manifests, tests, Git history, and working tree. Branch `main`; latest committed revision at the start was `4526f8a`; no remote. The tree was clean before this increment.
+- `.env` and `backend/.env` exist and are ignored; `backend/.env.migration` does not exist. The CA file is present. No environment values were printed or changed.
+- Previous read-only TiDB verification (recorded above) found `meditrack_db.equipment` with 30 rows. This turn did not reconnect or re-query production. No database writes or DDL were run.
+- Added forward-only `002_add_viewer_role.sql`. `npm run migrate:plan` lists migrations 001 and 002 (14 statements) and reports no connection opened. The development migration was not run because isolated config and approval are unavailable.
+- Secured equipment routes with required sessions and membership checks; equipment SQL now includes hospital scope, and Department Managers are constrained to their membership department. Route tests cover missing/invalid sessions, missing membership, Viewer write denial, and department-scoped reads. Legacy rows with `hospital_id IS NULL` do not appear in tenant-scoped queries.
+- Added public landing, login, first-hospital registration, hospital selection, protected workspace guard, cookie-aware API requests, and role-aware equipment controls. Hospital selection is stored in tab-scoped `sessionStorage`; the backend verifies membership on every API request.
+- Backend verification: 27 Jest/Supertest tests passed (mocked SQL only); TypeScript build passed; migration plan passed. Frontend TypeScript check and production build passed. OpenAPI YAML parses. Backend production dependency audit reports zero vulnerabilities.
+- Full backend dependency audit currently reports 18 moderate findings in development/test transitive dependencies; frontend audit reports zero vulnerabilities. No forced dependency downgrade was applied.
+- These flows are not database-integrated or browser-tested. Until the isolated migration is applied and tested, identity tables do not exist in the current DB and the new auth/equipment routes cannot be used there. Production deployment remains blocked until integration and cross-tenant tests pass.
+- Highest-priority next action: create a separate TiDB database named `meditrack_dev`, configure ignored `backend/.env.migration` with that isolated endpoint and `MIGRATION_TARGET=development`, then provide explicit approval before the guarded migration is executed. Never use `meditrack_db` for this test.
+- Remaining app modules: departments, wards, beds, maintenance tasks/history, immutable audit/activity views, dashboard statistics, CSV exports, and user/role administration. No deployment or GitHub push was performed.
+
+## Historical milestone log
+
+Notes below capture the findings and code state on the date in each heading. Newer current-state findings above supersede statements in earlier entries.
 
 ## Database connection milestone — 2026-12-10
 

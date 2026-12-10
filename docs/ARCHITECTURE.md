@@ -8,13 +8,13 @@ flowchart LR
   API -->|mysql2 prepared SQL| DB[(TiDB Cloud meditrack_db)]
 ```
 
-The Next.js App Router frontend calls the Express API. The API validates equipment inputs with Zod, runs prepared SQL through a `mysql2/promise` pool, and computes maintenance overdue fields in SQL. The live `equipment` table currently contains 30 rows. The API has no authentication or hospital authorization yet, so it is a single inventory application and must not be treated as a multi-tenant service.
+The Next.js App Router frontend calls the Express API with a server-issued session cookie. The API validates inputs with Zod, verifies sessions and hospital memberships, and executes prepared SQL through a `mysql2/promise` pool. Equipment reads and writes include the authorized `hospital_id`; Department Managers are further scoped to their assigned department. The migration adding identity and hospital tables has not been applied, so these flows are implemented but not yet database-integration-tested. The existing production `equipment` table has 30 rows and those legacy rows remain unassigned.
 
 ## Planned boundaries
 
-The target design separates authentication, membership authorization, domain services, SQL repositories, and HTTP controllers. A hospital context must be resolved from the authenticated user's membership; a `hospital_id` supplied by a browser is never sufficient authorization. Every tenant-scoped read and write will verify membership server-side.
+The design separates authentication, membership authorization, domain services, SQL queries, and HTTP controllers. A hospital context is resolved from the authenticated user's membership; a `hospital_id` supplied by a browser is never sufficient authorization. Current equipment reads/writes verify membership server-side. Other future hospital-owned modules must use the same boundary.
 
-The target browser flow is public landing page → authenticated login → authorized hospital selection → hospital-scoped workspace. The current application does not implement those steps.
+The frontend now has a public landing page, login and onboarding forms, hospital selection, and a client-side session gate. It stores only the selected hospital ID in tab-scoped session storage; the API independently verifies membership on each request.
 
 ## Request flow
 
@@ -30,7 +30,7 @@ MediTrack manages hospital equipment and facilities. The planned modules cover h
 
 ## Current limitations
 
-- No users, sessions, login, roles, or tenant membership exists.
-- Existing equipment rows have no hospital relationship.
+- The identity and tenant tables exist only in unapplied migration files, so live login and tenant access remain unavailable pending an isolated migration and integration tests.
+- Existing equipment rows have no hospital relationship until the approved nullable-column migration runs; they will remain unassigned and hidden from hospital-scoped queries.
 - Beds, wards, maintenance tasks, reports, and activity history are not implemented.
 - The frontend is currently an equipment dashboard with add/edit flows; it is not an authenticated SaaS workspace.

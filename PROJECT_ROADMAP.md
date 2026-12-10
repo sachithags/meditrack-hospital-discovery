@@ -5,9 +5,9 @@ Last reviewed: 2026-12-11
 ## Current baseline
 
 - Existing project and Git history are preserved in the current workspace.
-- Branch `main`; latest local milestone commit: `8ac6a80`; no Git remote is configured.
+- Branch `main`; latest committed milestone before current implementation: `4526f8a`; no Git remote is configured.
 - The real TiDB database `meditrack_db` is reachable with verified TLS. Read-only checks found the existing `equipment` table and 30 rows. No production data writes have been performed.
-- The implemented app is a Next.js equipment dashboard and Express CRUD API. It has no real authentication or tenant isolation yet.
+- The app now includes auth backend code, a public landing/login/registration/hospital-selection interface, protected workspace routes, and hospital-scoped equipment SQL. Database migrations remain unapplied, so these flows are not yet verified against persisted identity tables.
 - The latest code-only nullability fix models nullable database response fields without changing the database.
 - Backend tests/build and frontend type-check/build passed at the last verification.
 
@@ -16,13 +16,13 @@ Last reviewed: 2026-12-11
 | Milestone | Scope | Status | Gate / exit evidence |
 | --- | --- | --- | --- |
 | 1. Repository and live baseline | Inspect source, Git, environment handling, live schema and row count | Complete | Inspection captured in `PROJECT_STATUS.md`; no writes |
-| 2. Architecture and migration design | Define tenant relationships, additive SQL migrations, recovery and legacy mapping | Migration draft and guarded runner implemented; isolated DB validation pending | Migration SQL review and a verified backup before production DDL |
-| 3. Authentication and tenant foundation | Password hashing, login/logout, sessions, role checks, tenant-scoped repositories | Auth routes and middleware implemented; migration-backed integration and equipment tenant enforcement pending | Isolated DB integration/security tests; production migration approval |
-| 4. Hospital onboarding and selection | Hospital registration, authorized hospital list, switcher and route context | Backend registration and membership listing routes exist; frontend selection not started | Membership isolation tests; no invented production hospital data |
+| 2. Architecture and migration design | Define tenant relationships, additive SQL migrations, recovery and legacy mapping | Two forward-only migration files and guarded runner; isolated DB validation pending | Configure isolated `meditrack_dev`, test migrations there, backup before any production DDL |
+| 3. Authentication and tenant foundation | Password hashing, login/logout, sessions, role checks, tenant-scoped repositories | Auth and hospital context code implemented; equipment API now requires membership and scopes SQL | Isolated DB integration/security tests; verify cross-hospital denial |
+| 4. Hospital onboarding and selection | Hospital registration, authorized hospital list, switcher and route context | Backend endpoints and frontend login/registration/hospital selection implemented; DB-backed verification pending | Membership isolation tests; no invented production hospital data |
 | 5. Departments, wards and beds | CRUD, ward layouts, status history and derived availability | Not started | DB-backed integration tests and correct derived counts |
 | 6. Equipment and maintenance | Tenant-aware equipment, history, tasks, search, pagination and CSV | Partially implemented | Preserve legacy IDs/serials; super-admin-only unassigned legacy view |
 | 7. Dashboard and analytics | Hospital-scoped counts, maintenance and resource summaries | Not started | All values sourced from authorized database queries |
-| 8. Professional UI/UX | Public landing, auth, hospital selection, workspace, responsive/accessible screens | Foundation started | Browser review on desktop/tablet/mobile; no fake controls/data |
+| 8. Professional UI/UX | Public landing, auth, hospital selection, workspace, responsive/accessible screens | Landing, auth, selection, and equipment workspace are implemented; browser review pending | Browser review on desktop/tablet/mobile; no fake controls/data |
 | 9. Automated testing and security | Integration, cross-tenant, browser tests, audit and builds | Partial | Isolated development database required for integration tests |
 | 10. Documentation and portfolio | Keep docs/OpenAPI/README accurate; actual screenshots and portfolio guide | In progress | Only implemented/tested features documented |
 | 11. GitHub publication | Secret review, remote setup, push and verify | Blocked | Intended repository URL and confirmation before push |
@@ -49,7 +49,7 @@ Last reviewed: 2026-12-11
 
 ## Immediate work sequence
 
-1. Provision an isolated development database, copy its settings to `backend/.env.migration`, and validate the migration there.
-2. Validate the migration and authentication flows in an isolated development database; never use production TiDB for write tests.
-3. Add tenant scoping and backend authorization to equipment APIs before exposing auth-backed UI or new tenant modules.
-4. Build onboarding and feature modules in the order above, updating this roadmap and project status after each verified milestone.
+1. Provision the isolated `meditrack_dev` database and copy its settings to `backend/.env.migration`; the file is currently missing.
+2. After explicit approval, run the migration against that isolated database, then integration-test auth and tenant isolation. Never point it at production.
+3. Build departments, wards, beds, maintenance, audit, dashboard metrics, and CSV APIs and interfaces behind the existing auth boundary.
+4. Add browser and integration tests, then review production migration/backup separately before asking for production approval.

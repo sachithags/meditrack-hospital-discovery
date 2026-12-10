@@ -10,6 +10,8 @@ The configured TiDB database is `meditrack_db`. The current live read-only inspe
 
 No migration has been run. The first forward-only SQL draft is `backend/sql/migrations/001_multihospital_foundation.sql`. Before any production migration, take and verify a TiDB Cloud backup/export and dry-run this SQL against a separate development/staging database.
 
+The follow-up `002_add_viewer_role.sql` adds a read-only `Viewer` membership value while retaining the existing roles. The migration runner applies numbered migrations in order and tracks their checksums.
+
 ### Phase A: Additive foundation
 
 Create new tables for `users`, `sessions`, `auth_login_attempts`, `hospitals`, `user_hospital_memberships`, `departments`, `wards`, `beds`, `maintenance_tasks`, `bed_status_history`, `equipment_status_history`, `audit_logs`, and `schema_migrations`. Use integer primary keys compatible with the existing equipment key, unique normalized user email, role constraints, foreign keys, timestamps, and indexes for hospital-scoped access.
@@ -35,7 +37,7 @@ After Phase B verification, a separate reviewed migration may make `equipment.ho
 - Rollback must be a tested recovery plan; do not rely on dropping the new tables as an automatic rollback.
 - Explicit user approval is required before any TiDB DDL or data write.
 
-The migration runner requires `backend/.env.migration` and `MIGRATION_TARGET=development`. It refuses `DB_NAME=meditrack_db`, production mode, and database names without a `_dev`, `_test`, or `_staging` suffix. `npm run migrate:plan` only parses and reports migration files; it opens no database connection. `npm run migrate:dev` applies SQL only after all development-target guards pass. No isolated development DB is configured in this repository, so the migration has not been applied or integration-tested. Unit tests check that the draft contains no destructive statements or legacy-row updates.
+The migration runner requires `backend/.env.migration` and `MIGRATION_TARGET=development`. It refuses `DB_NAME=meditrack_db`, production mode, and database names without a `_dev`, `_test`, or `_staging` suffix. `npm run migrate:plan` only parses and reports migration files; it opens no database connection. `npm run migrate:dev` applies SQL only after all development-target guards pass. `backend/.env.migration` is not configured, so the migrations have not been applied or integration-tested. Unit tests check that the drafts contain no destructive statements or legacy-row updates.
 
 ## Approval gate
 

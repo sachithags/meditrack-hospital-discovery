@@ -1,6 +1,6 @@
 # MediTrack
 
-MediTrack is a hospital equipment inventory dashboard with a TypeScript/Express API backed by MySQL-compatible TiDB Cloud and a Next.js interface.
+MediTrack is an existing hospital equipment inventory application being expanded into a multi-hospital operations platform. It currently includes a Next.js public landing page, login/onboarding and hospital-selection flows, and an Express API backed by MySQL-compatible TiDB Cloud. Authentication and tenant-scoped equipment code are implemented but require the unapplied development migration before they can be exercised against the database.
 
 ## Features
 
@@ -9,8 +9,11 @@ MediTrack is a hospital equipment inventory dashboard with a TypeScript/Express 
 - Zod validation, unique serial number handling, and consistent API error responses.
 - Maintenance overdue status and overdue days calculated by SQL.
 - Responsive dashboard with loading, error, empty, and delete-confirmation states.
+- Hospital registration, sign-in, sign-out, authorized hospital selection, and protected workspace routes (database migration required).
+- Equipment routes now require a session and verified hospital membership; SQL filters by the selected hospital and Department Managers are restricted to their assigned department.
+- Forward-only migrations and a guarded development migration runner; legacy equipment remains unassigned.
 
-The dashboard reads equipment from the API; it does not ship with substitute equipment records.
+The dashboard reads equipment from the API; it does not ship with substitute equipment records. Existing legacy equipment remains unassigned and will not appear in hospital workspaces until its real owner is identified and an approved mapping is applied.
 
 ## Technology
 
@@ -45,11 +48,16 @@ backend/
   sql/seed.sql
 frontend/
   app/
+    dashboard/page.tsx
+    hospitals/page.tsx
+    login/page.tsx
+    register/page.tsx
     equipment/new/page.tsx
     equipment/[id]/edit/page.tsx
     globals.css
     layout.tsx
     page.tsx
+  components/AuthGate.tsx
   components/EquipmentForm.tsx
   components/Icon.tsx
   lib/api.ts
@@ -68,11 +76,15 @@ The API defaults to port `4000`. Full request and response schemas are in [`open
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/health` | Checks database connectivity |
-| GET | `/api/equipment` | Lists equipment; accepts `status` and `overdue=true` |
-| GET | `/api/equipment/:id` | Reads one equipment item |
-| POST | `/api/equipment` | Creates equipment |
-| PUT | `/api/equipment/:id` | Replaces equipment fields |
-| DELETE | `/api/equipment/:id` | Deletes equipment after dashboard confirmation |
+| POST | `/api/auth/register` | Registers a hospital and first administrator using the server-configured onboarding code |
+| POST | `/api/auth/login` | Verifies credentials and issues an HttpOnly session cookie |
+| POST | `/api/auth/logout` | Revokes the current session |
+| GET | `/api/auth/me` | Returns the signed-in user and authorized hospitals |
+| GET | `/api/equipment` | Lists only the selected authorized hospital's equipment; accepts `status` and `overdue=true` |
+| GET | `/api/equipment/:id` | Reads an item inside the selected authorized hospital |
+| POST | `/api/equipment` | Creates equipment for the authorized hospital; manager/admin role required |
+| PUT | `/api/equipment/:id` | Replaces equipment fields within the authorized hospital |
+| DELETE | `/api/equipment/:id` | Deletes an item within the authorized hospital; admin/manager role required |
 
 The list response includes `meta.count`. Each equipment item includes `is_overdue` and `days_overdue`, computed in SQL. Health returns `{ "status": "ok" }` when the database query succeeds.
 
@@ -83,7 +95,7 @@ The list response includes `meta.count`. Each equipment item includes `is_overdu
 3. From `backend/`, run `npm install`, `npm run build`, then `npm run dev`.
 4. Copy `frontend/.env.example` to `frontend/.env.local`.
 5. From `frontend/`, run `npm install`, then `npm run dev`.
-6. Open `http://localhost:3000`. The API listens on `http://localhost:4000` unless `PORT` is set.
+6. Open `http://localhost:3000`. Sign in or register a development hospital if its isolated database migration has been applied. The API listens on `http://localhost:4000` unless `PORT` is set.
 
 The API uses database `meditrack_db`. It does not run schema or seed SQL automatically. The existing table must match `backend/sql/schema.sql`. The CA certificate must be present at `backend/certs/tidb-cloud-ca.pem` when TLS is enabled.
 
@@ -102,6 +114,7 @@ Backend (`backend/.env`):
 | `PORT` | API listener port |
 | `CLIENT_URL` | Comma-separated allowed frontend origins |
 | `NODE_ENV` | `development` allows `http://localhost:3000` |
+| `HOSPITAL_REGISTRATION_SECRET` | Private high-entropy code required to create the first hospital and admin account |
 
 Frontend (`frontend/.env.local`):
 
@@ -152,7 +165,7 @@ No Render or Vercel deployment has been performed, and no public URL is claimed.
 - [Product design notes](./docs/DESIGN.md)
 - [Design system](./docs/DESIGN_SYSTEM.md)
 
-The additive multi-hospital migration is a draft at `backend/sql/migrations/001_multihospital_foundation.sql`. Review it without connecting by running `npm run migrate:plan` from `backend/`. Applying it requires an isolated development database configured in `backend/.env.migration`. The runner refuses the existing production database name and production mode. No migration is applied automatically.
+The additive migrations are at `backend/sql/migrations/`. Review them without connecting by running `npm run migrate:plan` from `backend/`. Applying them requires an isolated development database configured in `backend/.env.migration`. Use database name `meditrack_dev`, copy the isolated endpoint host, port, username, password, and TLS setting into that ignored file, keep `NODE_ENV=development`, and set `MIGRATION_TARGET=development`. Never copy production credentials into a development file. The runner refuses `meditrack_db` and production mode. No migration is applied automatically.
 
 ## Screenshots
 
@@ -160,7 +173,8 @@ Screenshots can be added here after the dashboard is connected to the live datab
 
 ## Known limitations
 
-- The current API has no authentication, roles, or hospital tenant isolation. Do not expose it publicly until these controls are implemented and tested.
+- Auth, role middleware, tenant-scoped equipment queries, login, onboarding, and hospital selection are implemented in code, but the migrations are not applied and database-backed integration tests have not run. Do not deploy until those checks pass.
+- Departments, wards, beds, maintenance tasks, audit history, reporting, CSV exports, user administration, and hospital settings are not implemented.
 - The database currently has 30 equipment records, but none is assigned to a hospital. Beds, wards, maintenance workflows, user management, audit history, and CSV reports are not implemented.
 - The nullable `status`, `created_at`, and `updated_at` fields are represented as nullable in application response types. No database migration was needed for that compatibility fix.
 - A read-only TiDB verification succeeded on 2026-12-11. Live API GET checks passed; CRUD writes against TiDB have not been tested.

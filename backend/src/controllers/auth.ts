@@ -161,7 +161,7 @@ export const currentUser = async (req: Request, res: Response): Promise<void> =>
   let hospitals: RowDataPacket[];
   if (user.platform_role === 'Super Admin') {
     const [rows] = await pool.execute<RowDataPacket[]>(
-      'SELECT id, hospital_code, name, city, state FROM hospitals WHERE is_active = 1 ORDER BY name',
+      "SELECT id, hospital_code, name, city, state, 'Super Admin' AS role FROM hospitals WHERE is_active = 1 ORDER BY name",
     );
     hospitals = rows;
   } else {

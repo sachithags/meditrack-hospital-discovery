@@ -2,6 +2,16 @@ jest.mock('../src/db', () => ({
   pool: { execute: jest.fn() },
 }));
 
+jest.mock('../src/middleware/auth', () => ({
+  requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireHospitalAccess: (req: { hospitalContext?: unknown }, _res: unknown, next: () => void) => {
+    req.hospitalContext = { hospitalId: 42, role: 'Hospital Admin', departmentId: null, departmentName: null };
+    next();
+  },
+  requireTrustedOrigin: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireRoles: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
 import request from 'supertest';
 import { pool } from '../src/db';
 import { app } from '../src/app';
@@ -55,7 +65,7 @@ describe('MediTrack API', () => {
       days_overdue: 9,
     });
     expect(execute.mock.calls[0][0]).toContain('maintenance_due < CURDATE()');
-    expect(execute.mock.calls[0][1]).toEqual(['Available', 'Available', 1]);
+    expect(execute.mock.calls[0][1]).toEqual([42, null, null, 'Available', 'Available', 1]);
   });
 
   it('preserves nullable status and timestamp columns from the existing schema', async () => {
@@ -91,7 +101,7 @@ describe('MediTrack API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data.serial_number).toBe('MRI-2024-007');
-    expect(execute.mock.calls[0][1]).toEqual([7]);
+    expect(execute.mock.calls[0][1]).toEqual([42, 7, null, null]);
   });
 
   it('rejects a non-integer id', async () => {
@@ -126,6 +136,7 @@ describe('MediTrack API', () => {
 
     expect(response.status).toBe(201);
     expect(execute.mock.calls[0][1]).toEqual([
+      42,
       'Portable ECG',
       'ECG-2026-008',
       'ECG',
@@ -186,7 +197,7 @@ describe('MediTrack API', () => {
     expect(response.body.data.name).toBe('Updated MRI Scanner');
     expect(response.body.data.status).toBe('In Use');
     expect(execute.mock.calls[0][0]).toContain('UPDATE equipment SET');
-    expect(execute.mock.calls[0][1]).toHaveLength(9);
+    expect(execute.mock.calls[0][1]).toHaveLength(12);
   });
 
   it('updates equipment and maps duplicate serial numbers to HTTP 409', async () => {
@@ -211,7 +222,7 @@ describe('MediTrack API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({ id: 7 });
-    expect(execute.mock.calls[0][1]).toEqual([7]);
+    expect(execute.mock.calls[0][1]).toEqual([7, 42, null, null]);
   });
 
   it('returns a consistent 404 for an unknown route', async () => {

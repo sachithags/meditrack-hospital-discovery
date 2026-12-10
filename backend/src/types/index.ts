@@ -3,7 +3,7 @@ export type EquipmentCategory = 'MRI' | 'Ventilator' | 'ECG' | 'X-Ray' | 'Other'
 export type EquipmentStatus = 'Available' | 'In Use' | 'Under Maintenance';
 
 export type PlatformRole = 'Super Admin' | 'User';
-export type HospitalRole = 'Super Admin' | 'Hospital Admin' | 'Hospital Manager' | 'Department Manager' | 'Staff';
+export type HospitalRole = 'Super Admin' | 'Hospital Admin' | 'Hospital Manager' | 'Department Manager' | 'Staff' | 'Viewer';
 
 export interface AuthUser {
   id: number;
