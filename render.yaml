@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: meditrack-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: meditrack_db
+      - key: DB_SSL
+        value: "true"
+      - key: CLIENT_URL
+        sync: false

@@ -1,0 +1,222 @@
+openapi: 3.1.0
+info:
+  title: MediTrack API
+  version: 1.0.0
+  description: Hospital equipment inventory and maintenance API.
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+paths:
+  /health:
+    get:
+      summary: Check API and database connectivity
+      responses:
+        '200':
+          description: Database query succeeded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+        '500':
+          $ref: '#/components/responses/ApiError'
+  /api/equipment:
+    get:
+      summary: List equipment
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [Available, In Use, Under Maintenance]
+        - in: query
+          name: overdue
+          schema: { type: string, enum: ['true', 'false'] }
+      responses:
+        '200':
+          description: Equipment list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Equipment' }
+                      meta:
+                        type: object
+                        required: [count]
+                        properties:
+                          count: { type: integer }
+        '400':
+          $ref: '#/components/responses/ApiError'
+        '500':
+          $ref: '#/components/responses/ApiError'
+    post:
+      summary: Create equipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentInput' }
+      responses:
+        '201':
+          description: Equipment created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Equipment' }
+        '400':
+          $ref: '#/components/responses/ApiError'
+        '409':
+          $ref: '#/components/responses/ApiError'
+        '500':
+          $ref: '#/components/responses/ApiError'
+  /api/equipment/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      summary: Get one equipment item
+      responses:
+        '200':
+          description: Equipment item
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Equipment' }
+        '400':
+          $ref: '#/components/responses/ApiError'
+        '404':
+          $ref: '#/components/responses/ApiError'
+        '500':
+          $ref: '#/components/responses/ApiError'
+    put:
+      summary: Replace an equipment item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EquipmentInput' }
+      responses:
+        '200':
+          description: Equipment updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Equipment' }
+        '400':
+          $ref: '#/components/responses/ApiError'
+        '404':
+          $ref: '#/components/responses/ApiError'
+        '409':
+          $ref: '#/components/responses/ApiError'
+        '500':
+          $ref: '#/components/responses/ApiError'
+    delete:
+      summary: Delete an equipment item
+      responses:
+        '200':
+          description: Equipment deleted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [id]
+                        properties:
+                          id: { type: integer }
+        '400':
+          $ref: '#/components/responses/ApiError'
+        '404':
+          $ref: '#/components/responses/ApiError'
+        '500':
+          $ref: '#/components/responses/ApiError'
+components:
+  responses:
+    ApiError:
+      description: Standard API error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, const: true }
+        data: {}
+    EquipmentInput:
+      type: object
+      required: [name, serial_number, category, location, department]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 150 }
+        serial_number: { type: string, minLength: 1, maxLength: 100 }
+        category: { type: string, enum: [MRI, Ventilator, ECG, X-Ray, Other] }
+        location: { type: string, minLength: 1, maxLength: 150 }
+        department: { type: string, minLength: 1, maxLength: 150 }
+        status:
+          type: string
+          enum: [Available, In Use, Under Maintenance]
+          default: Available
+        maintenance_due:
+          oneOf:
+            - type: string
+              format: date
+            - type: 'null'
+        notes:
+          oneOf:
+            - type: string
+            - type: 'null'
+    Equipment:
+      allOf:
+        - $ref: '#/components/schemas/EquipmentInput'
+        - type: object
+          required: [id, created_at, updated_at, is_overdue, days_overdue]
+          properties:
+            id: { type: integer }
+            created_at: { type: string }
+            updated_at: { type: string }
+            is_overdue: { type: boolean }
+            days_overdue: { type: integer, minimum: 0 }
+    ApiError:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, const: false }
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string, enum: [VALIDATION_ERROR, NOT_FOUND, DUPLICATE, INTERNAL] }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field: { type: string }
+                  message: { type: string }
