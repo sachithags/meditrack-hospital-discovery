@@ -174,6 +174,7 @@ Not deployed. Render and Vercel configuration files are prepared; there are no a
 - Updated OpenAPI for the auth routes. Live auth tests are not possible until the additive identity migration is applied in an isolated database. No TiDB DDL or data write was performed.
 - Security boundary remains incomplete: equipment endpoints are still unauthenticated and are not tenant-scoped; frontend authentication is not implemented. Do not deploy this increment publicly.
 - Next: validate migration and auth flows using an isolated development database, add auth integration/tenant-isolation tests, then protect and scope equipment routes before continuing hospital and bed modules.
+- Recorded in local commit `8ac6a80` (`feat(auth): add hospital onboarding and session foundation`). Working tree was clean after the commit.
 
 ## Additive migration foundation — 2026-12-11
 

@@ -5,7 +5,7 @@ Last reviewed: 2026-12-11
 ## Current baseline
 
 - Existing project and Git history are preserved in the current workspace.
-- Branch `main`; latest reviewed baseline commit: `0a81239` (authentication increment is currently in the working tree); no Git remote is configured.
+- Branch `main`; latest local milestone commit: `8ac6a80`; no Git remote is configured.
 - The real TiDB database `meditrack_db` is reachable with verified TLS. Read-only checks found the existing `equipment` table and 30 rows. No production data writes have been performed.
 - The implemented app is a Next.js equipment dashboard and Express CRUD API. It has no real authentication or tenant isolation yet.
 - The latest code-only nullability fix models nullable database response fields without changing the database.
