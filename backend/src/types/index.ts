@@ -1,0 +1,52 @@
+export type EquipmentCategory = 'MRI' | 'Ventilator' | 'ECG' | 'X-Ray' | 'Other';
+
+export type EquipmentStatus = 'Available' | 'In Use' | 'Under Maintenance';
+
+export interface Equipment {
+  id: number;
+  name: string;
+  serial_number: string;
+  category: EquipmentCategory;
+  location: string;
+  department: string;
+  status: EquipmentStatus;
+  maintenance_due: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  is_overdue: boolean;
+  days_overdue: number;
+}
+
+export interface EquipmentInput {
+  name: string;
+  serial_number: string;
+  category: EquipmentCategory;
+  location: string;
+  department: string;
+  status: EquipmentStatus;
+  maintenance_due?: string | null;
+  notes?: string | null;
+}
+
+export interface ApiSuccess<T> {
+  success: true;
+  data: T;
+  meta?: { count: number };
+}
+
+export type ApiErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'DUPLICATE' | 'INTERNAL';
+
+export interface ApiErrorDetail {
+  field: string;
+  message: string;
+}
+
+export interface ApiError {
+  success: false;
+  error: {
+    code: ApiErrorCode;
+    message: string;
+    details: ApiErrorDetail[];
+  };
+}
