@@ -2,6 +2,23 @@ export type EquipmentCategory = 'MRI' | 'Ventilator' | 'ECG' | 'X-Ray' | 'Other'
 
 export type EquipmentStatus = 'Available' | 'In Use' | 'Under Maintenance';
 
+export type PlatformRole = 'Super Admin' | 'User';
+export type HospitalRole = 'Super Admin' | 'Hospital Admin' | 'Hospital Manager' | 'Department Manager' | 'Staff';
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  full_name: string;
+  platform_role: PlatformRole;
+}
+
+export interface HospitalContext {
+  hospitalId: number;
+  role: HospitalRole;
+  departmentId: number | null;
+  departmentName: string | null;
+}
+
 export interface Equipment {
   id: number;
   name: string;
@@ -35,7 +52,7 @@ export interface ApiSuccess<T> {
   meta?: { count: number };
 }
 
-export type ApiErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'DUPLICATE' | 'INTERNAL';
+export type ApiErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'DUPLICATE' | 'INTERNAL' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'RATE_LIMITED';
 
 export interface ApiErrorDetail {
   field: string;

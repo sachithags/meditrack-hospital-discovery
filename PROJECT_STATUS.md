@@ -20,6 +20,7 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 - The existing `equipment` schema has a unique serial number and the `idx_status` and `idx_maintenance_due` indexes.
 - `seed.sql` contains 30 distinct serial numbers. It ends with `ON DUPLICATE KEY UPDATE`; rerunning it can update existing rows with those serials. It has not been run during this project work.
 - Backend API implements `/health` and the five equipment CRUD routes, prepared SQL, Zod validation, status and overdue filters, SQL overdue calculations, CORS, and centralized errors.
+- Authentication routes now exist for hospital administrator onboarding, login, logout, and current-user membership discovery. They use bcryptjs password hashing, hashed opaque session tokens, HttpOnly cookies, allowed-Origin checks, and rate limiting. These routes require the additive identity migration and `HOSPITAL_REGISTRATION_SECRET`; neither the migration nor any onboarding write has been run against TiDB.
 - Backend tests use Jest and Supertest with a mocked pool; they do not contact or mutate TiDB.
 - Frontend dashboard retrieves records from the API and includes summary statistics, search, filters, add/edit forms, delete confirmation, loading/error states, and responsive styling.
 - API response types now reflect nullable `status`, `created_at`, and `updated_at` columns; a legacy null status is rendered as “Not set.” This was fixed in application code without a database migration.
@@ -38,7 +39,8 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 
 ## Missing or unverified
 
-- Authentication, secure sessions, roles, hospital memberships, and tenant isolation.
+- Hospital authorization middleware and auth endpoints are implemented but have not been exercised against migrated database tables. Tenant-scoped equipment authorization is not yet wired; the current equipment routes remain unauthenticated and must not be publicly deployed.
+- Frontend login, session persistence, protected routes, and hospital selection.
 - Hospital, department, ward, bed, maintenance, activity, reports, and CSV modules.
 - CRUD writes against TiDB; writes remain intentionally untested pending explicit approval.
 - Browser CRUD flow using the live database.
@@ -162,6 +164,16 @@ Not deployed. Render and Vercel configuration files are prepared; there are no a
 - Production DDL/data changes, assigning legacy equipment, GitHub push, production deployment, and folder rename remain gated as described in the roadmap.
 - The first `bcryptjs` and `express-rate-limit` install attempt failed with registry `ENOTFOUND`; after network access was granted, the retry succeeded and added three packages. No credentials were used for package installation.
 - Reviewed the requested NHS colour/typography guidance and Material 3 reference before the next UI implementation; contrast and non-colour status communication remain design requirements.
+
+## Authentication backend increment — 2026-12-11
+
+- Added bcryptjs password hashing, random opaque session tokens stored as SHA-256 hashes, 12-hour HttpOnly cookies, production Secure/SameSite=None behavior, and cookie clearing on logout.
+- Added Zod login and hospital-onboarding schemas, constant-time comparison for the configured onboarding code, allowed-Origin protection for state-changing auth requests, session authentication, hospital membership resolution, and role-check middleware.
+- Added rate-limited `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, and `/api/auth/me` routes. Updated CORS to allow credentialed requests from the configured origin allowlist and added the private onboarding secret to `.env.example` as a placeholder.
+- Added mock-only tests for missing-session rejection, missing-Origin rejection, and login validation. Backend tests passed 21/21 and TypeScript build passed.
+- Updated OpenAPI for the auth routes. Live auth tests are not possible until the additive identity migration is applied in an isolated database. No TiDB DDL or data write was performed.
+- Security boundary remains incomplete: equipment endpoints are still unauthenticated and are not tenant-scoped; frontend authentication is not implemented. Do not deploy this increment publicly.
+- Next: validate migration and auth flows using an isolated development database, add auth integration/tenant-isolation tests, then protect and scope equipment routes before continuing hospital and bed modules.
 
 ## Additive migration foundation — 2026-12-11
 

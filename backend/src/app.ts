@@ -5,22 +5,17 @@ import helmet from 'helmet';
 import { pool } from './db';
 import { asyncHandler, errorHandler, AppError } from './middleware/errorHandler';
 import equipmentRouter from './routes/equipment';
+import authRouter from './routes/auth';
+import { configuredOrigins } from './middleware/origin';
 
 const app = express();
 
-const configuredOrigins = (process.env.CLIENT_URL ?? '')
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
-
-const allowedOrigins = new Set(configuredOrigins);
-if (process.env.NODE_ENV === 'development') {
-  allowedOrigins.add('http://localhost:3000');
-}
+const allowedOrigins = configuredOrigins();
 
 app.use(helmet());
 app.use(
   cors({
+    credentials: true,
     origin(origin, callback) {
       if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
         callback(null, true);
@@ -40,6 +35,7 @@ app.get(
   }),
 );
 
+app.use('/api/auth', authRouter);
 app.use('/api/equipment', equipmentRouter);
 
 app.use((_req, _res, next) => {

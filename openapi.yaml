@@ -7,6 +7,57 @@ servers:
   - url: http://localhost:4000
     description: Local development server
 paths:
+  /api/auth/register:
+    post:
+      summary: Register a hospital and its first hospital administrator
+      description: Requires an allowed Origin and a private HOSPITAL_REGISTRATION_SECRET in the request body. Requires the additive identity migration to be applied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HospitalRegistration' }
+      responses:
+        '201':
+          description: Hospital and administrator registered; session cookie issued
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/ApiError' }
+        '403': { $ref: '#/components/responses/ApiError' }
+        '409': { $ref: '#/components/responses/ApiError' }
+  /api/auth/login:
+    post:
+      summary: Log in with email and password
+      description: Requires an allowed Origin. Successful login issues an HttpOnly session cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, writeOnly: true }
+      responses:
+        '200': { description: Login succeeded; session cookie issued }
+        '400': { $ref: '#/components/responses/ApiError' }
+        '401': { $ref: '#/components/responses/ApiError' }
+        '429': { $ref: '#/components/responses/ApiError' }
+  /api/auth/logout:
+    post:
+      summary: Revoke the current session
+      security: [{ cookieSession: [] }]
+      responses:
+        '200': { description: Session revoked and cookie cleared }
+        '401': { $ref: '#/components/responses/ApiError' }
+  /api/auth/me:
+    get:
+      summary: Get the current user and authorized hospital memberships
+      security: [{ cookieSession: [] }]
+      responses:
+        '200': { description: Current user and active hospital memberships }
+        '401': { $ref: '#/components/responses/ApiError' }
   /health:
     get:
       summary: Check API and database connectivity
@@ -155,6 +206,11 @@ paths:
         '500':
           $ref: '#/components/responses/ApiError'
 components:
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: meditrack_session
   responses:
     ApiError:
       description: Standard API error
@@ -190,6 +246,29 @@ components:
           oneOf:
             - type: string
             - type: 'null'
+    HospitalRegistration:
+      type: object
+      required: [full_name, email, password, registration_code, hospital]
+      properties:
+        full_name: { type: string, minLength: 1, maxLength: 150 }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 12, maxLength: 72, writeOnly: true }
+        registration_code: { type: string, writeOnly: true }
+        hospital:
+          type: object
+          required: [hospital_code, name]
+          properties:
+            hospital_code: { type: string, minLength: 2, maxLength: 50 }
+            name: { type: string, minLength: 1, maxLength: 200 }
+            hospital_type: { type: [string, 'null'] }
+            address: { type: [string, 'null'] }
+            city: { type: [string, 'null'] }
+            state: { type: [string, 'null'] }
+            country: { type: [string, 'null'] }
+            postal_code: { type: [string, 'null'] }
+            contact_number: { type: [string, 'null'] }
+            official_email: { type: [string, 'null'], format: email }
+            time_zone: { type: string, default: UTC }
     Equipment:
       allOf:
         - $ref: '#/components/schemas/EquipmentInput'
