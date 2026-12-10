@@ -16,8 +16,8 @@ Last reviewed: 2026-12-11
 | Milestone | Scope | Status | Gate / exit evidence |
 | --- | --- | --- | --- |
 | 1. Repository and live baseline | Inspect source, Git, environment handling, live schema and row count | Complete | Inspection captured in `PROJECT_STATUS.md`; no writes |
-| 2. Architecture and migration design | Define tenant relationships, additive SQL migrations, recovery and legacy mapping | Design drafted | Migration SQL review and a verified backup before production DDL |
-| 3. Authentication and tenant foundation | Password hashing, login/logout, sessions, role checks, tenant-scoped repositories | Not started | Integration/security tests; production migration approval |
+| 2. Architecture and migration design | Define tenant relationships, additive SQL migrations, recovery and legacy mapping | Migration draft and guarded runner implemented; isolated DB validation pending | Migration SQL review and a verified backup before production DDL |
+| 3. Authentication and tenant foundation | Password hashing, login/logout, sessions, role checks, tenant-scoped repositories | `bcryptjs` and `express-rate-limit` installed; implementation next | Integration/security tests; production migration approval |
 | 4. Hospital onboarding and selection | Hospital registration, authorized hospital list, switcher and route context | Not started | Membership isolation tests; no invented production hospital data |
 | 5. Departments, wards and beds | CRUD, ward layouts, status history and derived availability | Not started | DB-backed integration tests and correct derived counts |
 | 6. Equipment and maintenance | Tenant-aware equipment, history, tasks, search, pagination and CSV | Partially implemented | Preserve legacy IDs/serials; super-admin-only unassigned legacy view |
@@ -49,7 +49,7 @@ Last reviewed: 2026-12-11
 
 ## Immediate work sequence
 
-1. Implement the versioned migration files and a migration runner that refuses the production database by default.
-2. Install the already-approved password-hashing and auth-rate-limit dependencies; implement auth/session primitives and tests.
+1. Provision an isolated development database, copy its settings to `backend/.env.migration`, and validate the migration there.
+2. Implement auth/session primitives using the installed password-hashing and auth-rate-limit dependencies; add tests.
 3. Add hospital/membership authorization to APIs before adding new tenant modules.
 4. Build onboarding and feature modules in the order above, updating this roadmap and project status after each verified milestone.

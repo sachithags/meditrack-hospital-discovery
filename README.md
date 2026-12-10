@@ -152,6 +152,8 @@ No Render or Vercel deployment has been performed, and no public URL is claimed.
 - [Product design notes](./docs/DESIGN.md)
 - [Design system](./docs/DESIGN_SYSTEM.md)
 
+The additive multi-hospital migration is a draft at `backend/sql/migrations/001_multihospital_foundation.sql`. Review it without connecting by running `npm run migrate:plan` from `backend/`. Applying it requires an isolated development database configured in `backend/.env.migration`. The runner refuses the existing production database name and production mode. No migration is applied automatically.
+
 ## Screenshots
 
 Screenshots can be added here after the dashboard is connected to the live database and run in a browser.

@@ -8,13 +8,13 @@ The configured TiDB database is `meditrack_db`. The current live read-only inspe
 
 ## Proposed additive multi-hospital migration
 
-No migration has been run. Before any migration, take and verify a TiDB Cloud backup/export and review a dry-run against a copy or staging database.
+No migration has been run. The first forward-only SQL draft is `backend/sql/migrations/001_multihospital_foundation.sql`. Before any production migration, take and verify a TiDB Cloud backup/export and dry-run this SQL against a separate development/staging database.
 
 ### Phase A: Additive foundation
 
-Create new tables for `users`, `hospitals`, `user_hospital_memberships`, `departments`, `wards`, `beds`, `maintenance_tasks`, `bed_status_history`, `equipment_status_history`, `audit_logs`, and `schema_migrations`. Use integer primary keys compatible with the existing equipment key, unique normalized user email, role constraints, foreign keys, timestamps, and indexes for hospital-scoped access.
+Create new tables for `users`, `sessions`, `auth_login_attempts`, `hospitals`, `user_hospital_memberships`, `departments`, `wards`, `beds`, `maintenance_tasks`, `bed_status_history`, `equipment_status_history`, `audit_logs`, and `schema_migrations`. Use integer primary keys compatible with the existing equipment key, unique normalized user email, role constraints, foreign keys, timestamps, and indexes for hospital-scoped access.
 
-Add a nullable `hospital_id` to the existing `equipment` table with an index and a nullable foreign key to `hospitals`. Do not rename or recreate `equipment`; do not change its 30 current rows. The new column remains `NULL` for those rows until the owner identifies the real hospital to which they belong. Tenant-scoped APIs must not expose unassigned legacy rows.
+Add a nullable `hospital_id` to the existing `equipment` table with a composite key/index and a nullable foreign key to `hospitals`; expand the status enum to include `Out of Service` while preserving its current values, default, and nullability. Do not rename or recreate `equipment`; do not change its 30 current rows. The new column remains `NULL` for those rows until the owner identifies the real hospital to which they belong. Tenant-scoped APIs must not expose unassigned legacy rows.
 
 Expected Phase A data impact: existing equipment row count and values remain unchanged; no hospital or user records are invented. New tables start empty. The only existing-table change is a nullable column plus its index/foreign key.
 
@@ -34,6 +34,8 @@ After Phase B verification, a separate reviewed migration may make `equipment.ho
 - Verify table definitions, indexes, row counts, null counts, and foreign-key orphans after each migration.
 - Rollback must be a tested recovery plan; do not rely on dropping the new tables as an automatic rollback.
 - Explicit user approval is required before any TiDB DDL or data write.
+
+The migration runner requires `backend/.env.migration` and `MIGRATION_TARGET=development`. It refuses `DB_NAME=meditrack_db`, production mode, and database names without a `_dev`, `_test`, or `_staging` suffix. `npm run migrate:plan` only parses and reports migration files; it opens no database connection. `npm run migrate:dev` applies SQL only after all development-target guards pass. No isolated development DB is configured in this repository, so the migration has not been applied or integration-tested. Unit tests check that the draft contains no destructive statements or legacy-row updates.
 
 ## Approval gate
 

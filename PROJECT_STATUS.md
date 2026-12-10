@@ -160,5 +160,14 @@ Not deployed. Render and Vercel configuration files are prepared; there are no a
 - Created `PROJECT_ROADMAP.md` with milestone statuses, approval gates, test evidence, external dependencies, and the safe migration sequence. Created `docs/DESIGN_SYSTEM.md` using the requested NHS/Material/hospital dashboard references.
 - The project is still the single-hospital equipment dashboard/API. Authentication, hospital isolation, onboarding, departments, wards, beds, maintenance tasks, reports, and production deployment are not yet implemented.
 - Production DDL/data changes, assigning legacy equipment, GitHub push, production deployment, and folder rename remain gated as described in the roadmap.
-- The requested `bcryptjs` and `express-rate-limit` install was attempted but the npm registry lookup failed with `ENOTFOUND registry.npmjs.org`; package manifests and lockfiles were unchanged. Retry when registry DNS/network is available or use an approved built-in password KDF/rate-limit implementation.
+- The first `bcryptjs` and `express-rate-limit` install attempt failed with registry `ENOTFOUND`; after network access was granted, the retry succeeded and added three packages. No credentials were used for package installation.
 - Reviewed the requested NHS colour/typography guidance and Material 3 reference before the next UI implementation; contrast and non-colour status communication remain design requirements.
+
+## Additive migration foundation — 2026-12-11
+
+- Added `backend/sql/migrations/001_multihospital_foundation.sql` with additive identity, hospital, membership, department, ward, bed, history, maintenance, audit, session, and login-attempt tables. It adds a nullable `equipment.hospital_id`, tenant indexes/foreign key, and `Out of Service` while retaining existing status values, default, and nullability. It does not backfill the 30 existing rows.
+- Added a version/checksum migration ledger and runner. It requires a separate `backend/.env.migration`, explicit `MIGRATION_TARGET=development`, a `_dev`/`_test`/`_staging` database name, and non-production mode; it refuses `meditrack_db`. `--plan` does not open a DB connection.
+- `npm run migrate:plan` listed one migration with 13 statements and reported no DB connection. `npm run migrate:dev` safely refused because no isolated `backend/.env.migration` exists. No migration or production DDL was run.
+- Added migration safety tests. Backend tests passed 18/18 and backend build passed.
+- Installed `bcryptjs` and `express-rate-limit` after granting npm registry network access. New authentication implementation is the next code milestone.
+- `npm audit --omit=dev` after the dependency install found 0 production dependency vulnerabilities. The complete development dependency audit has not been rerun in this increment.
