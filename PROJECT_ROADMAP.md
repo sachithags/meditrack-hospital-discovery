@@ -5,7 +5,7 @@ Last reviewed: 2026-12-11
 ## Current baseline
 
 - Existing project and Git history are preserved in the current workspace.
-- Branch `main`; latest committed milestone before current implementation: `4526f8a`; no Git remote is configured.
+- Branch `main`; latest local milestone commit: `c862e99`; no Git remote is configured.
 - The real TiDB database `meditrack_db` is reachable with verified TLS. Read-only checks found the existing `equipment` table and 30 rows. No production data writes have been performed.
 - The app now includes auth backend code, a public landing/login/registration/hospital-selection interface, protected workspace routes, and hospital-scoped equipment SQL. Database migrations remain unapplied, so these flows are not yet verified against persisted identity tables.
 - The latest code-only nullability fix models nullable database response fields without changing the database.

@@ -25,7 +25,7 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 - Frontend dashboard retrieves records from the API and includes summary statistics, search, filters, add/edit forms, delete confirmation, loading/error states, and responsive styling.
 - API response types now reflect nullable `status`, `created_at`, and `updated_at` columns; a legacy null status is rendered as “Not set.” This was fixed in application code without a database migration.
 - README, OpenAPI description, Render Blueprint, Vercel config, and secret/build artifact ignore rules are present.
-- Git is on branch `main`; latest commit at inspection was `4526f8a`. No remote is configured and nothing has been pushed. The current implementation increment is uncommitted.
+- Git is on branch `main`; this increment is recorded in `c862e99` (`feat(tenancy): secure equipment workflows and add auth UI`). No remote is configured and nothing has been pushed.
 
 ## Verification completed
 
