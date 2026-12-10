@@ -144,3 +144,10 @@ Not deployed. Render and Vercel configuration files are prepared; there are no a
 - Reviewed the supplied design references and documented original design principles in `docs/DESIGN.md`; no third-party layout or assets were copied.
 - Verification after the type fix: backend tests 14/14 passed; backend build passed; frontend TypeScript check passed; frontend production build passed.
 - Current safety gate: database migrations require an approved backup and explicit approval of the additive Phase A plan. Authentication implementation also needs approval for the additional password-hashing package before installation. GitHub publication needs the intended repository URL; deployment requires account authorization and must wait until authentication/tenant isolation are implemented.
+
+## Design foundation increment — 2026-12-11
+
+- Added reusable CSS tokens for the MediTrack palette, font stack, typography scale, spacing, radii, shadows, and focus ring; updated status colors and form focus treatment.
+- Added visible keyboard focus styling and reduced-motion handling. No external UI package was added.
+- Frontend TypeScript check and production build passed after the CSS update.
+- Full marketing, login, hospital-selection, bed/ward, and maintenance screens remain unimplemented. No visual browser/device review was performed in this increment.

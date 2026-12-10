@@ -2,27 +2,58 @@
 
 :root {
   color-scheme: light;
-  --ink: #17333c;
-  --muted: #71838a;
-  --line: #e6edef;
-  --teal: #087f8c;
-  --teal-dark: #076a75;
-  --canvas: #f5f8f9;
+  --color-deep-teal: #123b3a;
+  --color-primary: #187c70;
+  --color-primary-hover: #12675e;
+  --color-mint: #e4f2ed;
+  --color-canvas: #f4f7f6;
+  --color-surface: #ffffff;
+  --color-charcoal: #202b2a;
+  --color-muted: #647572;
+  --color-line: #dfe8e5;
+  --color-amber: #d99a35;
+  --color-danger: #a63232;
+  --color-neutral: #596866;
+  --ink: var(--color-charcoal);
+  --muted: var(--color-muted);
+  --line: var(--color-line);
+  --teal: var(--color-primary);
+  --teal-dark: var(--color-primary-hover);
+  --canvas: var(--color-canvas);
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-pill: 999px;
+  --shadow-card: 0 2px 8px rgb(18 59 58 / 4%);
+  --shadow-overlay: 0 18px 55px rgb(15 35 40 / 18%);
+  --focus-ring: 0 0 0 3px rgb(24 124 112 / 25%);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; box-shadow: var(--focus-ring); }
 
 .app-shell { min-height: 100vh; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; display: flex; width: 250px; flex-direction: column; border-right: 1px solid var(--line); background: #fff; padding: 26px 18px; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 30px; font-size: 19px; font-weight: 750; letter-spacing: -.5px; }
-.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: #e2f4f3; color: var(--teal); }
+.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: var(--radius-md); background: var(--color-mint); color: var(--teal); }
 .nav-label { padding: 8px 11px; color: #9aa9ae; font-size: 10px; font-weight: 700; letter-spacing: 1.3px; }
 .nav-link { display: flex; align-items: center; gap: 12px; margin: 3px 0; border-radius: 9px; padding: 11px 12px; color: #62757c; font-size: 13px; font-weight: 600; }
-.nav-link.active { background: #eaf6f5; color: var(--teal-dark); }
+.nav-link.active { background: var(--color-mint); color: var(--teal-dark); }
 .side-bottom { margin-top: auto; border-top: 1px solid var(--line); padding: 18px 9px 0; }
 .profile { display: flex; align-items: center; gap: 10px; }
 .avatar { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: #dcece8; color: #22675d; font-size: 12px; font-weight: 700; }
@@ -72,10 +103,10 @@ a { color: inherit; text-decoration: none; }
 .category-tag { border-radius: 5px; background: #f0f4f5; padding: 5px 7px; color: #60747b; font-size: 9px; font-weight: 650; }
 .status-pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 5px 8px; font-size: 9px; font-weight: 700; }
 .status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.status-available { background: #e7f5ed; color: #2d8a58; }
-.status-in-use { background: #e9f2fb; color: #3974ae; }
-.status-maintenance { background: #fff3e3; color: #b57417; }
-.status-unknown { background: #eef1f0; color: #65716f; }
+.status-available { background: var(--color-mint); color: #17614b; }
+.status-in-use { background: #e8efff; color: #315c9b; }
+.status-maintenance { background: #fff2d8; color: #79500f; }
+.status-unknown { background: #edf1f0; color: var(--color-neutral); }
 .due-overdue { color: #b63838 !important; font-weight: 700; }
 .due-normal { color: #60747b; }
 .row-actions { display: flex; gap: 6px; }
@@ -90,12 +121,13 @@ a { color: inherit; text-decoration: none; }
 .form-field { display: flex; flex-direction: column; gap: 7px; }
 .form-field.full { grid-column: 1 / -1; }
 .form-label { color: #52666e; font-size: 11px; font-weight: 700; }
-.form-input { width: 100%; min-height: 40px; border: 1px solid #dfe8ea; border-radius: 8px; background: white; padding: 9px 11px; color: var(--ink); font-size: 12px; outline: none; }
+.form-input { width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--color-surface); padding: 9px 11px; color: var(--ink); font-size: 12px; outline: none; }
+.form-input:focus-visible { border-color: var(--color-primary); box-shadow: var(--focus-ring); }
 textarea.form-input { min-height: 92px; resize: vertical; }
 .form-error { margin: 14px 0 0; border-radius: 8px; background: #fff3f3; padding: 11px; color: #a33d3d; font-size: 11px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 22px; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(20 40 47 / 42%); padding: 18px; }
-.confirm-modal { width: min(100%, 410px); border-radius: 13px; background: white; padding: 23px; box-shadow: 0 18px 55px rgb(15 35 40 / 18%); }
+.confirm-modal { width: min(100%, 410px); border-radius: var(--radius-lg); background: var(--color-surface); padding: 23px; box-shadow: var(--shadow-overlay); }
 .confirm-modal h2 { margin: 0; font-size: 17px; }
 .confirm-modal p { margin: 10px 0 22px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .mobile-menu { display: none; }
@@ -125,4 +157,8 @@ textarea.form-input { min-height: 92px; resize: vertical; }
   .form-card { padding: 17px; }
   .form-grid { grid-template-columns: 1fr; }
   .form-field.full { grid-column: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
