@@ -13,6 +13,7 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 - Frontend source: `frontend/app/`, `frontend/components/`, `frontend/lib/`
 - Root docs/config: `README.md`, `openapi.yaml`, `render.yaml`, `.gitignore`, `PROJECT_STATUS.md`
 - Engineering docs: `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/DEPLOYMENT.md`, `docs/SECURITY.md`, `docs/DESIGN.md`
+- Planning/design docs: `PROJECT_ROADMAP.md`, `docs/DESIGN_SYSTEM.md`
 
 ## Completed components
 
@@ -151,3 +152,13 @@ Not deployed. Render and Vercel configuration files are prepared; there are no a
 - Added visible keyboard focus styling and reduced-motion handling. No external UI package was added.
 - Frontend TypeScript check and production build passed after the CSS update.
 - Full marketing, login, hospital-selection, bed/ward, and maintenance screens remain unimplemented. No visual browser/device review was performed in this increment.
+
+## Master completion request — baseline and roadmap — 2026-12-11
+
+- Re-inspected the active repository, source tree, dependencies, Git history, deployment configuration, and documentation. The working tree was clean at the inspection point; branch `main` had six local commits, latest `5add04c`, and no remote.
+- Refreshed the existing TiDB database read-only: `meditrack_db`, `equipment`, and 30 rows are present. Existing records remain unchanged.
+- Created `PROJECT_ROADMAP.md` with milestone statuses, approval gates, test evidence, external dependencies, and the safe migration sequence. Created `docs/DESIGN_SYSTEM.md` using the requested NHS/Material/hospital dashboard references.
+- The project is still the single-hospital equipment dashboard/API. Authentication, hospital isolation, onboarding, departments, wards, beds, maintenance tasks, reports, and production deployment are not yet implemented.
+- Production DDL/data changes, assigning legacy equipment, GitHub push, production deployment, and folder rename remain gated as described in the roadmap.
+- The requested `bcryptjs` and `express-rate-limit` install was attempted but the npm registry lookup failed with `ENOTFOUND registry.npmjs.org`; package manifests and lockfiles were unchanged. Retry when registry DNS/network is available or use an approved built-in password KDF/rate-limit implementation.
+- Reviewed the requested NHS colour/typography guidance and Material 3 reference before the next UI implementation; contrast and non-colour status communication remain design requirements.

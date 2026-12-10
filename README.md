@@ -143,12 +143,14 @@ No Render or Vercel deployment has been performed, and no public URL is claimed.
 
 ## Engineering documentation
 
+- [Project roadmap](./PROJECT_ROADMAP.md)
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Database and proposed migration plan](./docs/DATABASE.md)
 - [Current API](./docs/API.md)
 - [Deployment preparation](./docs/DEPLOYMENT.md)
 - [Security posture](./docs/SECURITY.md)
 - [Product design notes](./docs/DESIGN.md)
+- [Design system](./docs/DESIGN_SYSTEM.md)
 
 ## Screenshots
 
