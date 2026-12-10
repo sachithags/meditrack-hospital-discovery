@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { assertSafeDevelopmentConfig } from '../src/migrationConfig';
 
 const migrationSql = readFileSync(
   resolve(__dirname, '../sql/migrations/001_multihospital_foundation.sql'),
@@ -42,5 +43,39 @@ describe('multi-hospital foundation migration draft', () => {
   it('adds the Viewer role without deleting or rewriting existing memberships', () => {
     expect(rolesMigrationSql).toMatch(/MODIFY COLUMN role ENUM[\s\S]*'Viewer'/i);
     expect(rolesMigrationSql).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE)\b/i);
+  });
+});
+
+describe('development migration target guard', () => {
+  const safeConfig = {
+    DB_HOST: 'dev.example.test',
+    DB_PORT: '4000',
+    DB_USER: 'dev-user',
+    DB_PASSWORD: 'private-test-value',
+    DB_NAME: 'meditrack_dev',
+    DB_SSL: 'true',
+    NODE_ENV: 'development',
+    MIGRATION_TARGET: 'development',
+  };
+
+  it('accepts only the exact isolated development settings', () => {
+    expect(() => assertSafeDevelopmentConfig(safeConfig)).not.toThrow();
+  });
+
+  it('rejects production and every database name other than meditrack_dev', () => {
+    for (const DB_NAME of ['meditrack_db', 'meditrack_test', 'meditrack_staging']) {
+      expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_NAME })).toThrow();
+    }
+    expect(() => assertSafeDevelopmentConfig({ ...safeConfig, NODE_ENV: 'production' })).toThrow();
+  });
+
+  it('requires verified TLS and an explicit development migration target', () => {
+    expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_SSL: 'false' })).toThrow();
+    expect(() => assertSafeDevelopmentConfig({ ...safeConfig, MIGRATION_TARGET: 'production' })).toThrow();
+  });
+
+  it('requires database settings and a valid port', () => {
+    expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_PASSWORD: '' })).toThrow();
+    expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_PORT: 'not-a-port' })).toThrow();
   });
 });

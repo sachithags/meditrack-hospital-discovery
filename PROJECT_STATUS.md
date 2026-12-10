@@ -29,7 +29,7 @@ Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-buildin
 
 ## Verification completed
 
-- Backend: `npm test -- --runInBand` — 24 tests passed after local loopback access was enabled. Tests use a mocked SQL pool and do not verify database-backed auth.
+- Backend: `npm test -- --runInBand` — 31 tests passed after local loopback access was enabled. Tests use a mocked SQL pool and do not verify database-backed auth.
 - Backend: `npm run build` — passed.
 - Backend: `npm run migrate:plan` — passed; two migrations and 14 statements were listed without opening a database connection.
 - Frontend: `npm run lint` (TypeScript check) — passed.
@@ -82,6 +82,19 @@ Not deployed. Render and Vercel configuration files are prepared; there are no a
 - These flows are not database-integrated or browser-tested. Until the isolated migration is applied and tested, identity tables do not exist in the current DB and the new auth/equipment routes cannot be used there. Production deployment remains blocked until integration and cross-tenant tests pass.
 - Highest-priority next action: create a separate TiDB database named `meditrack_dev`, configure ignored `backend/.env.migration` with that isolated endpoint and `MIGRATION_TARGET=development`, then provide explicit approval before the guarded migration is executed. Never use `meditrack_db` for this test.
 - Remaining app modules: departments, wards, beds, maintenance tasks/history, immutable audit/activity views, dashboard statistics, CSV exports, and user/role administration. No deployment or GitHub push was performed.
+
+## Development migration readiness review — 2026-12-11
+
+- Current branch is `main`; the repository was clean at review start, latest commit `7995b32`, no remote configured.
+- The local `backend/.env.migration` file is absent. The actual template filename is `backend/.env.migration.example` (the alternate name `backend.env.migration.example` does not exist). Root `.env`, `backend/.env`, and the missing migration config path are Git-ignored. No credential values were displayed or changed.
+- Tightened the guard so it reads expected values from the migration file itself, requires exactly `DB_NAME=meditrack_dev`, `NODE_ENV=development`, `MIGRATION_TARGET=development`, `DB_SSL=true`, non-empty host/port/user/password, and a valid port. It no longer accepts another `_dev`, `_test`, or `_staging` database. After connecting, it also compares `SELECT DATABASE()` to the exact target before DDL.
+- Migration plan reports 001 with 13 SQL statements and 002 with 1 SQL statement (14 total). `schema_migrations` is additionally created by the runner before applying the listed files. The plan command reported `databaseConnectionOpened: false`.
+- Migration 001 creates 12 tables: users, hospitals, departments, user_hospital_memberships, sessions, auth_login_attempts, wards, beds, bed_status_history, equipment_status_history, maintenance_tasks, and audit_logs. It adds the nullable `equipment.hospital_id`, composite unique/index keys, hospital FK, and `Out of Service` enum value while preserving status nullability/default. Existing equipment is not updated or assigned.
+- Migration 002 extends the membership role enum with `Viewer`; it does not update existing membership rows.
+- The DDL is forward-only and not transactionally reversible. The ledger records migration version plus checksum; same-checksum runs skip, changed checksums stop. CREATE TABLE statements are `IF NOT EXISTS`; partial equipment ALTER state is detected and stops for manual inspection. Recovery for a failed DDL sequence is inspect/fix and rerun on the isolated development database, or restore a known pre-migration development backup; no automatic rollback script exists.
+- TiDB Cloud foreign keys have version-dependent enforcement: official TiDB documentation states FK support starts at 6.6 and becomes GA at 8.5. The cluster version is not verified in this turn, so FK behavior must be checked against the dev cluster before approving the migration.
+- Verification: backend tests 31/31 passed, TypeScript build passed, and migration plan passed. No connection, DDL, migration, seed, or production query/write was run.
+- STOP condition: migration was not run. Next, create/configure `meditrack_dev` and `backend/.env.migration`, then review and explicitly approve applying migrations only to that database.
 
 ## Historical milestone log
 

@@ -37,7 +37,9 @@ After Phase B verification, a separate reviewed migration may make `equipment.ho
 - Rollback must be a tested recovery plan; do not rely on dropping the new tables as an automatic rollback.
 - Explicit user approval is required before any TiDB DDL or data write.
 
-The migration runner requires `backend/.env.migration` and `MIGRATION_TARGET=development`. It refuses `DB_NAME=meditrack_db`, production mode, and database names without a `_dev`, `_test`, or `_staging` suffix. `npm run migrate:plan` only parses and reports migration files; it opens no database connection. `npm run migrate:dev` applies SQL only after all development-target guards pass. `backend/.env.migration` is not configured, so the migrations have not been applied or integration-tested. Unit tests check that the drafts contain no destructive statements or legacy-row updates.
+The migration runner requires `backend/.env.migration` and now validates the parsed file itself (not inherited shell values): `DB_NAME=meditrack_dev`, `NODE_ENV=development`, `MIGRATION_TARGET=development`, `DB_SSL=true`, and non-empty host, port, user, and password settings. It refuses all other database names, including production `meditrack_db`, and checks `SELECT DATABASE()` matches the exact target before DDL. The port must be a valid TCP port. `npm run migrate:plan` only parses and reports migration files; it opens no database connection. `npm run migrate:dev` applies SQL only after all guards pass. `backend/.env.migration` is not present, so the migrations have not been applied or integration-tested. Unit tests check the target guard and draft safety.
+
+TiDB foreign-key support is version-dependent: [TiDB Cloud constraint documentation](https://docs.pingcap.com/tidbcloud/constraints/) says support began in v6.6 and became generally available in v8.5. Verify the development cluster version and effective foreign-key behavior before applying these migrations.
 
 ## Approval gate
 

@@ -2,6 +2,7 @@ import dotenv from 'dotenv';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { assertSafeDevelopmentConfig } from './migrationConfig';
 
 interface MigrationFile {
   version: string;
@@ -45,17 +46,6 @@ const printPlan = (migrations: MigrationFile[]): void => {
   }));
 };
 
-const assertSafeDevelopmentTarget = (): void => {
-  const database = process.env.DB_NAME ?? '';
-  const allowedDatabaseName = /^[a-z0-9_]+_(dev|test|staging)$/i.test(database);
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Migration runner refuses NODE_ENV=production.');
-  }
-  if (process.env.MIGRATION_TARGET !== 'development' || !allowedDatabaseName || database === 'meditrack_db') {
-    throw new Error('Set MIGRATION_TARGET=development and use a separate database ending in _dev, _test, or _staging.');
-  }
-}
-
 const equipmentFoundationState = async (connection: Awaited<ReturnType<import('mysql2/promise').Pool['getConnection']>>) => {
   const [columns] = await connection.query(
     `SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS
@@ -91,7 +81,7 @@ const applyMigrations = async (migrations: MigrationFile[]): Promise<void> => {
   }
   const loaded = dotenv.config({ path: envFile, override: true, quiet: true });
   if (loaded.error) throw new Error('Could not load the development migration environment file.');
-  assertSafeDevelopmentTarget();
+  assertSafeDevelopmentConfig(loaded.parsed ?? {});
 
   const { pool } = await import('./db');
   const connection = await pool.getConnection();
