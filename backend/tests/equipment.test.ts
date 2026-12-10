@@ -58,6 +58,24 @@ describe('MediTrack API', () => {
     expect(execute.mock.calls[0][1]).toEqual(['Available', 'Available', 1]);
   });
 
+  it('preserves nullable status and timestamp columns from the existing schema', async () => {
+    execute.mockResolvedValueOnce(dbResult([{
+      ...sampleRow,
+      status: null,
+      created_at: null,
+      updated_at: null,
+    }]));
+
+    const response = await request(app).get('/api/equipment');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0]).toMatchObject({
+      status: null,
+      created_at: null,
+      updated_at: null,
+    });
+  });
+
   it('rejects an invalid status query with a validation error', async () => {
     const response = await request(app).get('/api/equipment?status=Broken');
 

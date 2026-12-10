@@ -17,11 +17,11 @@ interface EquipmentRow extends RowDataPacket {
   category: Equipment['category'];
   location: string;
   department: string;
-  status: EquipmentStatus;
+  status: EquipmentStatus | null;
   maintenance_due: string | null;
   notes: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
   is_overdue: number | boolean;
   days_overdue: number;
 }

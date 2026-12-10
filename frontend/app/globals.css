@@ -75,6 +75,7 @@ a { color: inherit; text-decoration: none; }
 .status-available { background: #e7f5ed; color: #2d8a58; }
 .status-in-use { background: #e9f2fb; color: #3974ae; }
 .status-maintenance { background: #fff3e3; color: #b57417; }
+.status-unknown { background: #eef1f0; color: #65716f; }
 .due-overdue { color: #b63838 !important; font-weight: 700; }
 .due-normal { color: #60747b; }
 .row-actions { display: flex; gap: 6px; }

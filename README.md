@@ -79,12 +79,13 @@ The list response includes `meta.count`. Each equipment item includes `is_overdu
 ## Local setup
 
 1. Copy `backend/.env.example` to `backend/.env` and enter your TiDB connection details locally. Keep the file private; Git ignores `.env` files.
-2. From `backend/`, run `npm install`, `npm run build`, then `npm run dev`.
-3. Copy `frontend/.env.example` to `frontend/.env.local`.
-4. From `frontend/`, run `npm install`, then `npm run dev`.
-5. Open `http://localhost:3000`. The API listens on `http://localhost:4000` unless `PORT` is set.
+2. Download the CA certificate from TiDB Cloud Connect to `backend/certs/tidb-cloud-ca.pem`. The pool reads this file with TLS verification enabled.
+3. From `backend/`, run `npm install`, `npm run build`, then `npm run dev`.
+4. Copy `frontend/.env.example` to `frontend/.env.local`.
+5. From `frontend/`, run `npm install`, then `npm run dev`.
+6. Open `http://localhost:3000`. The API listens on `http://localhost:4000` unless `PORT` is set.
 
-The API uses database `meditrack_db`. It does not run schema or seed SQL automatically. The existing table must match `backend/sql/schema.sql`.
+The API uses database `meditrack_db`. It does not run schema or seed SQL automatically. The existing table must match `backend/sql/schema.sql`. The CA certificate must be present at `backend/certs/tidb-cloud-ca.pem` when TLS is enabled.
 
 ## Environment variables
 
@@ -97,7 +98,7 @@ Backend (`backend/.env`):
 | `DB_USER` | TiDB database user |
 | `DB_PASSWORD` | TiDB database password |
 | `DB_NAME` | Existing database name, `meditrack_db` |
-| `DB_SSL` | Set `true` to require verified TLS |
+| `DB_SSL` | Set `true` to require verified TLS using `backend/certs/tidb-cloud-ca.pem` |
 | `PORT` | API listener port |
 | `CLIENT_URL` | Comma-separated allowed frontend origins |
 | `NODE_ENV` | `development` allows `http://localhost:3000` |
@@ -140,12 +141,23 @@ Import the repository in Vercel and set the project root directory to `frontend`
 
 No Render or Vercel deployment has been performed, and no public URL is claimed.
 
+## Engineering documentation
+
+- [Architecture](./docs/ARCHITECTURE.md)
+- [Database and proposed migration plan](./docs/DATABASE.md)
+- [Current API](./docs/API.md)
+- [Deployment preparation](./docs/DEPLOYMENT.md)
+- [Security posture](./docs/SECURITY.md)
+- [Product design notes](./docs/DESIGN.md)
+
 ## Screenshots
 
 Screenshots can be added here after the dashboard is connected to the live database and run in a browser.
 
 ## Known limitations
 
-- Authentication, user roles, audit history, and tenant isolation are not implemented.
-- Live TiDB connectivity and data operations have not yet been verified in this workspace because no private database configuration is present.
-- Deployment is prepared but not completed.
+- The current API has no authentication, roles, or hospital tenant isolation. Do not expose it publicly until these controls are implemented and tested.
+- The database currently has 30 equipment records, but none is assigned to a hospital. Beds, wards, maintenance workflows, user management, audit history, and CSV reports are not implemented.
+- The nullable `status`, `created_at`, and `updated_at` fields are represented as nullable in application response types. No database migration was needed for that compatibility fix.
+- A read-only TiDB verification succeeded on 2026-12-11. Live API GET checks passed; CRUD writes against TiDB have not been tested.
+- Deployment is prepared but not completed. No GitHub remote is configured and nothing has been pushed.

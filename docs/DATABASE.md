@@ -1,0 +1,40 @@
+# MediTrack Database and Migration Plan
+
+## Current verified database
+
+The configured TiDB database is `meditrack_db`. The current live read-only inspection found one table, `equipment`, with 30 rows. Its columns are `id`, `name`, `serial_number`, `category`, `location`, `department`, `status`, `maintenance_due`, `notes`, `created_at`, and `updated_at`. The table has a primary key on `id`, a unique key on `serial_number`, and indexes on `status` and `maintenance_due`.
+
+`status`, `maintenance_due`, `notes`, `created_at`, and `updated_at` permit `NULL` in the live schema. Backend and frontend equipment response types now represent nullable `status`, `created_at`, and `updated_at` correctly. The equipment form still requires a concrete status for new and updated rows; a legacy `NULL` status displays as “Not set.”
+
+## Proposed additive multi-hospital migration
+
+No migration has been run. Before any migration, take and verify a TiDB Cloud backup/export and review a dry-run against a copy or staging database.
+
+### Phase A: Additive foundation
+
+Create new tables for `users`, `hospitals`, `user_hospital_memberships`, `departments`, `wards`, `beds`, `maintenance_tasks`, `bed_status_history`, `equipment_status_history`, `audit_logs`, and `schema_migrations`. Use integer primary keys compatible with the existing equipment key, unique normalized user email, role constraints, foreign keys, timestamps, and indexes for hospital-scoped access.
+
+Add a nullable `hospital_id` to the existing `equipment` table with an index and a nullable foreign key to `hospitals`. Do not rename or recreate `equipment`; do not change its 30 current rows. The new column remains `NULL` for those rows until the owner identifies the real hospital to which they belong. Tenant-scoped APIs must not expose unassigned legacy rows.
+
+Expected Phase A data impact: existing equipment row count and values remain unchanged; no hospital or user records are invented. New tables start empty. The only existing-table change is a nullable column plus its index/foreign key.
+
+### Phase B: Explicit legacy assignment
+
+After the user supplies the real hospital identity and approves the mapping, create that hospital and its initial membership through the onboarding flow or an approved migration. Backfill only the explicitly mapped equipment rows. Verify all 30 IDs and serial numbers are unchanged and assigned exactly once. Do not make `hospital_id` non-null until every legacy row has an approved owner and validation confirms no orphan rows.
+
+### Phase C: Tenant enforcement
+
+After Phase B verification, a separate reviewed migration may make `equipment.hospital_id` non-null. Backend tenant routes must already enforce membership and include the authorized hospital key in every query. Do not run this phase until access-control tests pass.
+
+## Migration controls
+
+- Use versioned, forward-only SQL migrations and a `schema_migrations` ledger.
+- Back up before each production migration; record the backup identifier and restore procedure.
+- Never run `seed.sql`; it uses `ON DUPLICATE KEY UPDATE` and could overwrite existing records.
+- Verify table definitions, indexes, row counts, null counts, and foreign-key orphans after each migration.
+- Rollback must be a tested recovery plan; do not rely on dropping the new tables as an automatic rollback.
+- Explicit user approval is required before any TiDB DDL or data write.
+
+## Approval gate
+
+Phase A is a proposal only. No DDL or data writes have been run. Before applying it, review and approve the additive table list, nullable `equipment.hospital_id`, backup plan, and the rule that legacy equipment stays unassigned until a real hospital is identified.

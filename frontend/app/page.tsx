@@ -29,7 +29,10 @@ function Sidebar() {
   );
 }
 
-function StatusBadge({ status }: { status: EquipmentStatus }) {
+function StatusBadge({ status }: { status: EquipmentStatus | null }) {
+  if (status === null) {
+    return <span className="status-pill status-unknown"><span className="status-dot" />Not set</span>;
+  }
   const className = status === 'Available' ? 'status-available' : status === 'In Use' ? 'status-in-use' : 'status-maintenance';
   return <span className={`status-pill ${className}`}><span className="status-dot" />{status}</span>;
 }
