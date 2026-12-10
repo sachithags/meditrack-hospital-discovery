@@ -1,6 +1,6 @@
 # MediTrack
 
-MediTrack is an existing hospital equipment inventory application being expanded into a multi-hospital operations platform. It currently includes a Next.js public landing page, login/onboarding and hospital-selection flows, and an Express API backed by MySQL-compatible TiDB Cloud. Authentication and tenant-scoped equipment code are implemented but require completion of the isolated development migration before they can be exercised against persisted identity tables. The first migration attempt left a verified partial schema in `meditrack_dev`; follow the recovery notes in `docs/DATABASE.md` and do not blindly rerun it.
+MediTrack is an existing hospital equipment inventory application being expanded into a multi-hospital operations platform. It currently includes a Next.js public landing page, login/onboarding and hospital-selection flows, and an Express API backed by MySQL-compatible TiDB Cloud. The additive migrations have been applied and verified against the isolated development database `meditrack_dev`; production `meditrack_db` was not accessed. Authenticated, database-backed end-to-end flows and tenant isolation still require integration verification.
 
 ## Features
 
@@ -9,7 +9,7 @@ MediTrack is an existing hospital equipment inventory application being expanded
 - Zod validation, unique serial number handling, and consistent API error responses.
 - Maintenance overdue status and overdue days calculated by SQL.
 - Responsive dashboard with loading, error, empty, and delete-confirmation states.
-- Hospital registration, sign-in, sign-out, authorized hospital selection, and protected workspace routes (database migration required).
+- Hospital registration, sign-in, sign-out, authorized hospital selection, and protected workspace routes are implemented; live end-to-end auth flows remain unverified.
 - Equipment routes now require a session and verified hospital membership; SQL filters by the selected hospital and Department Managers are restricted to their assigned department.
 - Forward-only migrations and a guarded development migration runner; legacy equipment remains unassigned.
 
@@ -95,7 +95,7 @@ The list response includes `meta.count`. Each equipment item includes `is_overdu
 3. From `backend/`, run `npm install`, `npm run build`, then `npm run dev`.
 4. Copy `frontend/.env.example` to `frontend/.env.local`.
 5. From `frontend/`, run `npm install`, then `npm run dev`.
-6. Open `http://localhost:3000`. Sign in or register a development hospital if its isolated database migration has been applied. The API listens on `http://localhost:4000` unless `PORT` is set.
+6. Apply the additive migrations to your isolated development database with `npm run migrate:dev` from `backend/`, then open `http://localhost:3000`. The API listens on `http://localhost:4000` unless `PORT` is set. The repository's configured `meditrack_dev` has already been migrated; do not point this command at production.
 
 The API uses database `meditrack_db`. It does not run schema or seed SQL automatically. The existing table must match `backend/sql/schema.sql`. The CA certificate must be present at `backend/certs/tidb-cloud-ca.pem` when TLS is enabled.
 
@@ -165,7 +165,7 @@ No Render or Vercel deployment has been performed, and no public URL is claimed.
 - [Product design notes](./docs/DESIGN.md)
 - [Design system](./docs/DESIGN_SYSTEM.md)
 
-The additive migrations are at `backend/sql/migrations/`. Review them without connecting by running `npm run migrate:plan` from `backend/`. Applying them requires an isolated development database configured in `backend/.env.migration`. Use database name `meditrack_dev`, keep `NODE_ENV=development`, and set `MIGRATION_TARGET=development` and `DB_SSL=true`. The runner loads that exact ignored file, rejects `meditrack_db`, and checks the selected database before DDL. The development schema remains partially migrated until a fresh connection and migration run are verified; no migration runs automatically. See the latest migration attempt in `PROJECT_STATUS.md`.
+The additive migrations are at `backend/sql/migrations/`. Review the files without connecting by running `npm run migrate:plan` from `backend/`. To apply them in a separate isolated development setup, configure `backend/.env.migration` with database `meditrack_dev`, `NODE_ENV=development`, `MIGRATION_TARGET=development`, and `DB_SSL=true`. The runner loads that exact ignored file, rejects `meditrack_db`, and checks the selected database before DDL. For this project, migrations 001 and 002 were applied and verified on 2026-12-11; both checksums are recorded in the development ledger. No migration runs automatically. See `PROJECT_STATUS.md` for verification evidence.
 
 ## Screenshots
 
@@ -173,7 +173,7 @@ Screenshots can be added here after the dashboard is connected to the live datab
 
 ## Known limitations
 
-- Auth, role middleware, tenant-scoped equipment queries, login, onboarding, and hospital selection are implemented in code, but the migrations are not applied and database-backed integration tests have not run. The latest approved attempt stopped before execution because `dns.promises.lookup()` in the migration's Node.js environment returned `ENOTFOUND` twice, despite successful Windows DNS/TCP diagnostics. See `PROJECT_STATUS.md`; do not deploy until migrations and database-backed integration tests pass.
+- Auth, role middleware, tenant-scoped equipment queries, login, onboarding, and hospital selection exist in code. Migrations are applied to `meditrack_dev`; the latest backend Jest run passed 62/62 and the backend build passed. Live authenticated API flows, database-backed integration tests, and cross-hospital isolation remain unverified. See `PROJECT_STATUS.md`; do not deploy until those security and integration checks pass.
 - Departments, wards, beds, maintenance tasks, audit history, reporting, CSV exports, user administration, and hospital settings are not implemented.
 - The database currently has 30 equipment records, but none is assigned to a hospital. Beds, wards, maintenance workflows, user management, audit history, and CSV reports are not implemented.
 - The nullable `status`, `created_at`, and `updated_at` fields are represented as nullable in application response types. No database migration was needed for that compatibility fix.
