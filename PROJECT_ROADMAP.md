@@ -7,7 +7,9 @@ Last reviewed: 2026-12-11
 - Existing project and Git history are preserved in the current workspace.
 - Branch `main`; migration repair is committed locally, no Git remote is configured, and the working tree is clean.
 - The real TiDB database `meditrack_db` is reachable with verified TLS. Read-only checks found the existing `equipment` table and 30 rows. No production data writes have been performed.
-- The app now includes auth backend code, a public landing/login/registration/hospital-selection interface, protected workspace routes, and hospital-scoped equipment SQL. Database migrations remain unapplied, so these flows are not yet verified against persisted identity tables.
+- Development migrations 001 and 002 have completed against `meditrack_dev` and were verified; production `meditrack_db` was not accessed.
+- Authentication registration/login/current-user/logout were exercised against `meditrack_dev`; temporary test identities were cleaned up and verified absent. Backend suite passes 68 tests and backend build passes.
+- Equipment API SQL is hospital-scoped and requires membership, but full tenant isolation still needs database-backed cross-hospital tests. Departments, wards, beds, maintenance tasks, audit views, and live operational dashboard APIs remain incomplete.
 - The latest code-only nullability fix models nullable database response fields without changing the database.
 - Backend tests/build and frontend type-check/build passed at the last verification.
 
@@ -17,8 +19,8 @@ Last reviewed: 2026-12-11
 | --- | --- | --- | --- |
 | 1. Repository and live baseline | Inspect source, Git, environment handling, live schema and row count | Complete | Inspection captured in `PROJECT_STATUS.md`; no writes |
 | 2. Architecture and migration design | Define tenant relationships, additive SQL migrations, recovery and legacy mapping | Migration code repaired and mocked recovery tests pass. Development DB remains partially migrated; no DDL was executed during the repair. | Review repair, then separately approve resuming 001/002 on `meditrack_dev`; production remains untouched |
-| 3. Authentication and tenant foundation | Password hashing, login/logout, sessions, role checks, tenant-scoped repositories | Auth and hospital context code implemented; equipment API now requires membership and scopes SQL | Isolated DB integration/security tests; verify cross-hospital denial |
-| 4. Hospital onboarding and selection | Hospital registration, authorized hospital list, switcher and route context | Backend endpoints and frontend login/registration/hospital selection implemented; DB-backed verification pending | Membership isolation tests; no invented production hospital data |
+| 3. Authentication and tenant foundation | Password hashing, login/logout, sessions, role checks, tenant-scoped repositories | Auth lifecycle verified against `meditrack_dev`; mocked route tests cover auth boundaries. Full cross-hospital integration evidence remains pending. | Isolated DB cross-hospital and role-permission tests |
+| 4. Hospital onboarding and selection | Hospital registration, authorized hospital list, switcher and route context | Registration and authorized hospital listing verified through the real dev API; frontend browser workflow remains unverified | Browser flow and membership isolation tests; no invented production hospital data |
 | 5. Departments, wards and beds | CRUD, ward layouts, status history and derived availability | Not started | DB-backed integration tests and correct derived counts |
 | 6. Equipment and maintenance | Tenant-aware equipment, history, tasks, search, pagination and CSV | Partially implemented | Preserve legacy IDs/serials; super-admin-only unassigned legacy view |
 | 7. Dashboard and analytics | Hospital-scoped counts, maintenance and resource summaries | Not started | All values sourced from authorized database queries |
@@ -49,7 +51,6 @@ Last reviewed: 2026-12-11
 
 ## Immediate work sequence
 
-1. Review the TiDB-compatible split ALTER and object-by-object resume logic. Do not blindly rerun 001.
-2. Give separate approval before applying the repaired runner to `meditrack_dev`; then verify both checksums and all objects and run database-backed auth/tenant tests. Never point it at production.
-3. Build departments, wards, beds, maintenance, audit, dashboard metrics, and CSV APIs and interfaces behind the existing auth boundary.
+1. Complete backend membership, role, and tenant isolation APIs and database-backed cross-hospital tests against `meditrack_dev`.
+2. Build departments, wards, beds, maintenance, audit, dashboard metrics, and CSV APIs and interfaces behind the existing auth boundary.
 4. Add browser and integration tests, then review production migration/backup separately before asking for production approval.

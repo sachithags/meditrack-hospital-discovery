@@ -347,3 +347,13 @@ Notes below capture the findings and code state on the date in each heading. New
 - Read-only counts show the nine foundation tables, equipment, equipment_status_history, maintenance_tasks, and audit_logs contain zero rows; schema_migrations contains exactly the two expected rows. No unexpected table exists, no equipment record was inserted or changed, and production meditrack_db was not accessed.
 - Post-migration dry reconciliation found all 19 ledger/migration operations already satisfied. npm run migrate:plan passed offline and still lists 001 (17 statements) then 002 (1 statement); combined with the live ledger and reconciliation this confirms no migration operation remains pending.
 - Verification after migration: npm run build passed; npm test passed all 62 tests (4 suites). No deployment, GitHub push, or live authenticated browser/API integration test was performed.
+
+## Authentication verification — 2026-12-11
+
+- Added mocked route regression coverage for hospital administrator registration, duplicate registration rollback, login, invalid credentials, session-token hashing, session expiry checks, logout invalidation, and cookie behavior.
+- The authentication tests verify bcrypt password hashes are used and API responses do not expose passwords, hashes, or session tokens.
+- Ran a live integration flow against the isolated `meditrack_dev` database with a fresh process and verified TLS. Registration, current-user lookup, invalid login, duplicate registration handling, valid login, logout, and access denial after logout all returned the expected outcomes.
+- The one-off integration harness reported an internal post-check assertion error because its initial cleanup flag was included in an assertion before cleanup. All endpoint outcome checks had passed; cleanup then completed successfully. A follow-up read-only check confirmed zero rows in `users`, `hospitals`, `user_hospital_memberships`, `sessions`, and `audit_logs`, including zero integration-test users.
+- `npm test -- --runInBand` passed: 4 suites, 68 tests. `npm run build` passed.
+- No production database was accessed. The test-only development records were removed by exact generated test identities. No seed or migration was run in this phase.
+- Authentication endpoints are now verified against the development database. Multi-hospital membership administration, tenant isolation integration coverage, and the remaining operations modules are still incomplete.
