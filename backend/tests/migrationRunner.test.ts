@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   parseCreateTable,
+  normalizeColumnDefault,
   parseMigrationOperation,
+  reconcileMigrationStatement,
   type ColumnDefinition,
   type MigrationObjectStore,
   type TableDefinition,
@@ -117,6 +119,36 @@ describe('resumable migration runner', () => {
     expect(store.checksums.size).toBe(2);
     for (const table of priorTables) expect(store.tables.has(table)).toBe(true);
     expect(store.executedDdl.some((sql) => /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+(users|hospitals|departments|user_hospital_memberships|sessions|auth_login_attempts|wards|beds|bed_status_history)\b/i.test(sql))).toBe(false);
+  });
+
+  it('recognizes existing TiDB tables whose string defaults are returned without SQL quotes', async () => {
+    const store = partialStore();
+    for (const tableName of ['users', 'hospitals', 'user_hospital_memberships', 'beds']) {
+      const table = store.tables.get(tableName);
+      if (!table) throw new Error(`Expected partial table ${tableName}.`);
+      for (const column of table.columns) {
+        column.defaultValue = normalizeColumnDefault(column.defaultValue, column.type);
+      }
+    }
+
+    await run(store);
+
+    expect(store.checksums.size).toBe(2);
+    expect(store.tables.get('equipment')?.columns.find((column) => column.name === 'status')?.type)
+      .toContain("'Out of Service'");
+    expect(store.tables.get('user_hospital_memberships')?.columns.find((column) => column.name === 'role')?.type)
+      .toContain("'Viewer'");
+  });
+
+  it('still rejects a genuinely different string default in an existing table', async () => {
+    const store = partialStore();
+    const hospital = store.tables.get('hospitals');
+    const timeZone = hospital?.columns.find((column) => column.name === 'time_zone');
+    if (!timeZone) throw new Error('Expected hospitals.time_zone.');
+    timeZone.defaultValue = 'utc';
+
+    await expect(run(store)).rejects.toThrow(/Schema conflict: existing table hospitals/);
+    expect(store.checksums.size).toBe(0);
   });
 
   it('resumes when only hospital_id was added before interruption', async () => {
@@ -247,5 +279,91 @@ describe('migration object parser', () => {
     expect(statements.map(({ kind }) => kind)).toEqual([
       'addColumn', 'addIndex', 'addIndex', 'addForeignKey', 'modifyColumn',
     ]);
+  });
+});
+
+describe('TiDB metadata default and enum normalization', () => {
+  it.each([
+    ['User', 'enum(\'Super Admin\',\'User\')'],
+    ['UTC', 'varchar(64)'],
+    ['Staff', 'enum(\'Hospital Admin\',\'Staff\')'],
+    ['Available', 'enum(\'Available\',\'In Use\')'],
+  ])('preserves the case of TiDB string default %s', (value, type) => {
+    expect(normalizeColumnDefault(value, type)).toBe(value);
+  });
+
+  it('preserves literal whitespace in metadata and handles SQL quote normalization safely', () => {
+    expect(normalizeColumnDefault('  East Wing  ', 'varchar(100)')).toBe('  East Wing  ');
+    expect(normalizeColumnDefault("' East  Wing '", 'varchar(100)')).toBe("' East  Wing '");
+    expect(normalizeColumnDefault("'St. John's'", 'varchar(100)')).toBe("'St. John's'");
+    expect(normalizeColumnDefault('"Ward ""A"""', 'varchar(100)')).toBe('"Ward ""A"""');
+  });
+
+  it('unquotes SQL literals without changing their case or meaningful whitespace', () => {
+    const definition = parseCreateTable(
+      "CREATE TABLE IF NOT EXISTS default_test (zone VARCHAR(100) NOT NULL DEFAULT ' East  Wing ', contact VARCHAR(100) NOT NULL DEFAULT 'St. John''s')",
+    );
+    expect(definition.columns.find((column) => column.name === 'zone')?.defaultValue).toBe(' East  Wing ');
+    expect(definition.columns.find((column) => column.name === 'contact')?.defaultValue).toBe("St. John's");
+  });
+
+  it('normalizes SQL expression defaults without changing string literals that resemble expressions', () => {
+    expect(normalizeColumnDefault(' CURRENT_TIMESTAMP ', 'timestamp')).toBe('current_timestamp');
+    expect(normalizeColumnDefault('CURRENT_TIMESTAMP(3)', 'datetime')).toBe('current_timestamp(3)');
+    expect(normalizeColumnDefault('CURRENT_TIMESTAMP', 'varchar(32)')).toBe('CURRENT_TIMESTAMP');
+    expect(normalizeColumnDefault('001', 'int')).toBe('001');
+    expect(normalizeColumnDefault('NULL', 'int')).toBeNull();
+  });
+
+  it('accepts an exact ordered enum extension with matching TiDB metadata defaults', async () => {
+    const sql = "ALTER TABLE equipment MODIFY COLUMN status ENUM('Available', 'In Use', 'Under Maintenance', 'Out of Service') NULL DEFAULT 'Available'";
+    const target = parseMigrationOperation(sql);
+    if (target.kind !== 'modifyColumn') throw new Error('Expected a column modification.');
+    const current: ColumnDefinition = {
+      ...target.definition,
+      type: "enum('Available','In Use','Under Maintenance')",
+      defaultValue: normalizeColumnDefault('Available', "enum('Available','In Use','Under Maintenance')"),
+    };
+    let table: TableDefinition = { name: 'equipment', columns: [current], indexes: [], foreignKeys: [] };
+    const store: MigrationObjectStore = {
+      getTableDefinition: async () => clone(table),
+      executeDdl: async () => { table = { ...table, columns: [target.definition] }; },
+    };
+
+    await expect(reconcileMigrationStatement(store, sql)).resolves.toBe('modified');
+  });
+
+  it('rejects changed default values and reordered or changed enum values', async () => {
+    const sql = "ALTER TABLE equipment MODIFY COLUMN status ENUM('Available', 'In Use', 'Under Maintenance', 'Out of Service') NULL DEFAULT 'Available'";
+    const target = parseMigrationOperation(sql);
+    if (target.kind !== 'modifyColumn') throw new Error('Expected a column modification.');
+    const conflictingTypes = [
+      "enum('Available','Under Maintenance','In Use')",
+      "enum('available','In Use','Under Maintenance')",
+    ];
+
+    for (const type of conflictingTypes) {
+      const current: ColumnDefinition = {
+        ...target.definition,
+        type,
+        defaultValue: normalizeColumnDefault('Available', type),
+      };
+      const store: MigrationObjectStore = {
+        getTableDefinition: async () => ({ name: 'equipment', columns: [current], indexes: [], foreignKeys: [] }),
+        executeDdl: async () => { throw new Error('DDL must not run for conflicting metadata.'); },
+      };
+      await expect(reconcileMigrationStatement(store, sql)).rejects.toThrow(/Schema conflict: existing column equipment\.status/);
+    }
+
+    const wrongDefault: ColumnDefinition = {
+      ...target.definition,
+      type: "enum('Available','In Use','Under Maintenance')",
+      defaultValue: 'available',
+    };
+    const wrongDefaultStore: MigrationObjectStore = {
+      getTableDefinition: async () => ({ name: 'equipment', columns: [wrongDefault], indexes: [], foreignKeys: [] }),
+      executeDdl: async () => { throw new Error('DDL must not run for conflicting metadata.'); },
+    };
+    await expect(reconcileMigrationStatement(wrongDefaultStore, sql)).rejects.toThrow(/Schema conflict: existing column equipment\.status/);
   });
 });

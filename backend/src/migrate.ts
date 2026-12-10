@@ -73,7 +73,10 @@ const mapTableDefinition = async (connection: PoolConnection, table: string): Pr
       name: String(row.COLUMN_NAME),
       type: normalizeColumnType(String(row.COLUMN_TYPE)),
       nullable: row.IS_NULLABLE === 'YES',
-      defaultValue: normalizeColumnDefault(row.COLUMN_DEFAULT === null ? null : String(row.COLUMN_DEFAULT)),
+      defaultValue: normalizeColumnDefault(
+        row.COLUMN_DEFAULT === null ? null : String(row.COLUMN_DEFAULT),
+        String(row.COLUMN_TYPE),
+      ),
       autoIncrement: /auto_increment/i.test(extra),
       onUpdate: onUpdateMatch?.[1]?.toLowerCase() ?? null,
     };

@@ -123,16 +123,41 @@ const compactSql = (value: string): string => {
 
 export const normalizeColumnType = (value: string): string => compactSql(value);
 
-const normalizeDefault = (value: string | null): string | null => {
+const isStringColumnType = (columnType: string | undefined): boolean =>
+  columnType !== undefined && /^(?:char|varchar|tinytext|text|mediumtext|longtext|enum|set|binary|varbinary|tinyblob|blob|mediumblob|longblob)\b/i.test(columnType.trim());
+
+const normalizeDefault = (
+  value: string | null,
+  columnType?: string,
+  source: 'sql' | 'metadata' = 'sql',
+): string | null => {
   if (value === null) return null;
-  const trimmed = value.trim();
-  if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
-    return trimmed.slice(1, -1).replace(/''/g, "'");
+  const unquote = (candidate: string): string | null => {
+    const quote = candidate[0];
+    if ((quote === "'" || quote === '"') && candidate[candidate.length - 1] === quote) {
+      const literal = candidate.slice(1, -1);
+      return quote === "'" ? literal.replace(/''/g, "'") : literal.replace(/""/g, '"');
+    }
+    return null;
+  };
+  if (source === 'metadata' && isStringColumnType(columnType)) {
+    // TiDB returns string defaults as values, not SQL tokens. Their quotes and whitespace may be data.
+    return value;
   }
-  return compactSql(trimmed);
+  const trimmed = value.trim();
+  const literal = unquote(trimmed);
+  if (literal !== null) return literal;
+  if (source === 'sql' && /^NULL$/i.test(trimmed)) return null;
+  if (isStringColumnType(columnType)) return trimmed;
+  if (/^NULL$/i.test(trimmed)) return null;
+  if (/^CURRENT_TIMESTAMP(?:\(\d+\))?$/i.test(trimmed)) return trimmed.toLowerCase();
+  if (/^[-+]?\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
+  // TiDB may return unquoted non-expression defaults; preserve their case and contents.
+  return trimmed;
 };
 
-export const normalizeColumnDefault = (value: string | null): string | null => normalizeDefault(value);
+export const normalizeColumnDefault = (value: string | null, columnType?: string): string | null =>
+  normalizeDefault(value, columnType, 'metadata');
 
 const parseColumn = (part: string): ColumnDefinition & { primary: boolean; unique: boolean } => {
   const match = part.match(/^(`?[\w$]+`?)\s+([a-z]+\s*\([^)]*\)|[a-z]+)\s*(.*)$/i);
@@ -145,7 +170,7 @@ const parseColumn = (part: string): ColumnDefinition & { primary: boolean; uniqu
     name: unquoteIdentifier(rawName),
     type: compactSql(rawType),
     nullable: !primary && !/\bNOT\s+NULL\b/i.test(options),
-    defaultValue: defaultMatch ? normalizeDefault(defaultMatch[1]) : null,
+    defaultValue: defaultMatch ? normalizeDefault(defaultMatch[1], rawType) : null,
     autoIncrement: /\bAUTO_INCREMENT\b/i.test(options),
     onUpdate: onUpdateMatch ? compactSql(onUpdateMatch[1]) : null,
     primary,

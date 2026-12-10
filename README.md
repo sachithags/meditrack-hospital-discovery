@@ -165,7 +165,7 @@ No Render or Vercel deployment has been performed, and no public URL is claimed.
 - [Product design notes](./docs/DESIGN.md)
 - [Design system](./docs/DESIGN_SYSTEM.md)
 
-The additive migrations are at `backend/sql/migrations/`. Review them without connecting by running `npm run migrate:plan` from `backend/`. Applying them requires an isolated development database configured in `backend/.env.migration`. Use database name `meditrack_dev`, keep `NODE_ENV=development`, and set `MIGRATION_TARGET=development` and `DB_SSL=true`. The runner loads that exact ignored file, rejects `meditrack_db`, and checks the selected database before DDL. The dev schema is currently partially migrated; do not rerun migrations until the repaired resume logic is reviewed and a separate migration approval is given. No migration runs automatically.
+The additive migrations are at `backend/sql/migrations/`. Review them without connecting by running `npm run migrate:plan` from `backend/`. Applying them requires an isolated development database configured in `backend/.env.migration`. Use database name `meditrack_dev`, keep `NODE_ENV=development`, and set `MIGRATION_TARGET=development` and `DB_SSL=true`. The runner loads that exact ignored file, rejects `meditrack_db`, and checks the selected database before DDL. The development schema remains partially migrated until a fresh connection and migration run are verified; no migration runs automatically. See the latest migration attempt in `PROJECT_STATUS.md`.
 
 ## Screenshots
 
@@ -173,7 +173,7 @@ Screenshots can be added here after the dashboard is connected to the live datab
 
 ## Known limitations
 
-- Auth, role middleware, tenant-scoped equipment queries, login, onboarding, and hospital selection are implemented in code, but the migrations are not applied and database-backed integration tests have not run. Do not deploy until those checks pass.
+- Auth, role middleware, tenant-scoped equipment queries, login, onboarding, and hospital selection are implemented in code, but the migrations are not applied and database-backed integration tests have not run. The latest approved attempt stopped before execution because `dns.promises.lookup()` in the migration's Node.js environment returned `ENOTFOUND` twice, despite successful Windows DNS/TCP diagnostics. See `PROJECT_STATUS.md`; do not deploy until migrations and database-backed integration tests pass.
 - Departments, wards, beds, maintenance tasks, audit history, reporting, CSV exports, user administration, and hospital settings are not implemented.
 - The database currently has 30 equipment records, but none is assigned to a hospital. Beds, wards, maintenance workflows, user management, audit history, and CSV reports are not implemented.
 - The nullable `status`, `created_at`, and `updated_at` fields are represented as nullable in application response types. No database migration was needed for that compatibility fix.
