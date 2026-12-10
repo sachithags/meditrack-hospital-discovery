@@ -1,3 +1,8 @@
+import { resolve } from 'node:path';
+
+export const resolveMigrationEnvPath = (backendDirectory: string): string =>
+  resolve(backendDirectory, '.env.migration');
+
 export const assertSafeDevelopmentConfig = (config: Record<string, string | undefined>): void => {
   const required = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD'];
   if (required.some((key) => !config[key])) {

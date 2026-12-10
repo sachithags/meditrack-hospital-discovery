@@ -2,13 +2,16 @@ import dotenv from 'dotenv';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertSafeDevelopmentConfig } from './migrationConfig';
-
-interface MigrationFile {
-  version: string;
-  checksum: string;
-  statements: string[];
-}
+import type { PoolConnection } from 'mysql2/promise';
+import { assertSafeDevelopmentConfig, resolveMigrationEnvPath } from './migrationConfig';
+import { runMigrations, type MigrationFile, type MigrationStore } from './migrationRunner';
+import type {
+  ColumnDefinition,
+  ForeignKeyDefinition,
+  IndexDefinition,
+  TableDefinition,
+} from './migrationObjects';
+import { normalizeColumnDefault, normalizeColumnType } from './migrationObjects';
 
 const migrationDirectory = resolve(__dirname, '..', 'sql', 'migrations');
 const isPlan = process.argv.includes('--plan');
@@ -46,36 +49,90 @@ const printPlan = (migrations: MigrationFile[]): void => {
   }));
 };
 
-const equipmentFoundationState = async (connection: Awaited<ReturnType<import('mysql2/promise').Pool['getConnection']>>) => {
-  const [columns] = await connection.query(
-    `SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'equipment'
-       AND COLUMN_NAME IN ('hospital_id', 'status')`,
+interface DatabaseRow {
+  [column: string]: unknown;
+}
+
+const mapTableDefinition = async (connection: PoolConnection, table: string): Promise<TableDefinition | null> => {
+  const [tableRows] = await connection.execute(
+    'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+    [table],
   );
-  const foundColumns = columns as { COLUMN_NAME: string; COLUMN_TYPE: string }[];
-  const hasHospitalId = foundColumns.some((column) => column.COLUMN_NAME === 'hospital_id');
-  const statusType = foundColumns.find((column) => column.COLUMN_NAME === 'status')?.COLUMN_TYPE ?? '';
-  const [indexes] = await connection.query(
-    `SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'equipment'
-       AND INDEX_NAME IN ('uq_equipment_hospital_id', 'idx_equipment_hospital_status')`,
+  if ((tableRows as DatabaseRow[]).length === 0) return null;
+
+  const [columnRows] = await connection.execute(
+    `SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
+    [table],
   );
-  const indexNames = new Set((indexes as { INDEX_NAME: string }[]).map((row) => row.INDEX_NAME));
-  const [constraints] = await connection.query(
-    `SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
-     WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'equipment'
-       AND CONSTRAINT_NAME = 'fk_equipment_hospital' AND CONSTRAINT_TYPE = 'FOREIGN KEY'`,
+  const columns = (columnRows as DatabaseRow[]).map((row): ColumnDefinition => {
+    const extra = String(row.EXTRA ?? '');
+    const onUpdateMatch = extra.match(/on update (current_timestamp(?:\(\d+\))?)/i);
+    return {
+      name: String(row.COLUMN_NAME),
+      type: normalizeColumnType(String(row.COLUMN_TYPE)),
+      nullable: row.IS_NULLABLE === 'YES',
+      defaultValue: normalizeColumnDefault(row.COLUMN_DEFAULT === null ? null : String(row.COLUMN_DEFAULT)),
+      autoIncrement: /auto_increment/i.test(extra),
+      onUpdate: onUpdateMatch?.[1]?.toLowerCase() ?? null,
+    };
+  });
+
+  const [indexRows] = await connection.execute(
+    `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME
+     FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+     ORDER BY INDEX_NAME, SEQ_IN_INDEX`,
+    [table],
   );
-  const complete = hasHospitalId &&
-    indexNames.has('uq_equipment_hospital_id') &&
-    indexNames.has('idx_equipment_hospital_status') &&
-    (constraints as { CONSTRAINT_NAME: string }[]).length === 1;
-  const absent = !hasHospitalId && indexNames.size === 0 && (constraints as unknown[]).length === 0;
-  return { complete, absent, statusSupportsOutOfService: statusType.includes('Out of Service') };
+  const indexMap = new Map<string, IndexDefinition>();
+  for (const row of indexRows as DatabaseRow[]) {
+    const name = String(row.INDEX_NAME);
+    const index = indexMap.get(name) ?? { name, unique: Number(row.NON_UNIQUE) === 0, columns: [] };
+    index.columns.push(String(row.COLUMN_NAME));
+    indexMap.set(name, index);
+  }
+
+  const [foreignKeyRows] = await connection.execute(
+    `SELECT kcu.CONSTRAINT_NAME, kcu.COLUMN_NAME, kcu.REFERENCED_TABLE_NAME,
+            kcu.REFERENCED_COLUMN_NAME, rc.DELETE_RULE, rc.UPDATE_RULE, kcu.ORDINAL_POSITION
+     FROM information_schema.KEY_COLUMN_USAGE kcu
+     LEFT JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
+       ON rc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA
+       AND rc.TABLE_NAME = kcu.TABLE_NAME
+       AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+     WHERE kcu.TABLE_SCHEMA = DATABASE() AND kcu.TABLE_NAME = ?
+       AND kcu.REFERENCED_TABLE_NAME IS NOT NULL
+     ORDER BY kcu.CONSTRAINT_NAME, kcu.ORDINAL_POSITION`,
+    [table],
+  );
+  const foreignKeyMap = new Map<string, ForeignKeyDefinition>();
+  for (const row of foreignKeyRows as DatabaseRow[]) {
+    const name = String(row.CONSTRAINT_NAME);
+    const foreignKey = foreignKeyMap.get(name) ?? {
+      name,
+      columns: [],
+      referencedTable: String(row.REFERENCED_TABLE_NAME),
+      referencedColumns: [],
+      deleteRule: String(row.DELETE_RULE ?? 'RESTRICT').toUpperCase().replace(/\s+/g, ' '),
+      updateRule: String(row.UPDATE_RULE ?? 'NO ACTION').toUpperCase().replace(/\s+/g, ' '),
+    };
+    foreignKey.columns.push(String(row.COLUMN_NAME));
+    foreignKey.referencedColumns.push(String(row.REFERENCED_COLUMN_NAME));
+    foreignKeyMap.set(name, foreignKey);
+  }
+
+  return {
+    name: table,
+    columns,
+    indexes: [...indexMap.values()],
+    foreignKeys: [...foreignKeyMap.values()],
+  };
 };
 
 const applyMigrations = async (migrations: MigrationFile[]): Promise<void> => {
-  const envFile = resolve(process.cwd(), process.env.MIGRATION_ENV_FILE ?? '.env.migration');
+  const envFile = resolveMigrationEnvPath(process.cwd());
   if (!existsSync(envFile)) {
     throw new Error('Development migration environment file is missing. Create backend/.env.migration from its example.');
   }
@@ -85,67 +142,25 @@ const applyMigrations = async (migrations: MigrationFile[]): Promise<void> => {
 
   const { pool } = await import('./db');
   const connection = await pool.getConnection();
+  const store: MigrationStore = {
+    getSelectedDatabase: async () => {
+      const [rows] = await connection.query('SELECT DATABASE() AS database_name');
+      return (rows as DatabaseRow[])[0]?.database_name == null ? null : String((rows as DatabaseRow[])[0].database_name);
+    },
+    getTableDefinition: (table) => mapTableDefinition(connection, table),
+    executeDdl: async (sql) => { await connection.query(sql); },
+    getMigrationChecksum: async (version) => {
+      const [rows] = await connection.execute('SELECT checksum FROM schema_migrations WHERE version = ?', [version]);
+      const row = (rows as DatabaseRow[])[0];
+      return row?.checksum == null ? null : String(row.checksum);
+    },
+    recordMigration: async (version, checksum) => {
+      await connection.execute('INSERT INTO schema_migrations (version, checksum) VALUES (?, ?)', [version, checksum]);
+    },
+  };
+
   try {
-    const [databaseRows] = await connection.query('SELECT DATABASE() AS database_name');
-    const currentDatabase = (databaseRows as { database_name: string | null }[])[0]?.database_name;
-    if (!currentDatabase || currentDatabase !== process.env.DB_NAME || currentDatabase === 'meditrack_db') {
-      throw new Error('Connected database does not match the approved isolated development target.');
-    }
-
-    await connection.query(
-      `CREATE TABLE IF NOT EXISTS schema_migrations (
-        version VARCHAR(128) PRIMARY KEY,
-        checksum CHAR(64) NOT NULL,
-        applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )`,
-    );
-
-    for (const migration of migrations) {
-      const [existing] = await connection.execute(
-        'SELECT checksum FROM schema_migrations WHERE version = ?',
-        [migration.version],
-      );
-      const applied = (existing as { checksum: string }[])[0];
-      if (applied) {
-        if (applied.checksum !== migration.checksum) {
-          throw new Error(`Checksum mismatch for applied migration ${migration.version}.`);
-        }
-        console.log(`Already applied: ${migration.version}`);
-        continue;
-      }
-
-      for (const [index, statement] of migration.statements.entries()) {
-        if (/^ALTER\s+TABLE\s+equipment\b/i.test(statement)) {
-          const state = await equipmentFoundationState(connection);
-          if (state.complete) {
-            if (!state.statusSupportsOutOfService) {
-              await connection.query(
-                `ALTER TABLE equipment MODIFY COLUMN status
-                 ENUM('Available', 'In Use', 'Under Maintenance', 'Out of Service') NULL DEFAULT 'Available'`,
-              );
-            }
-            continue;
-          }
-          if (!state.absent) {
-            throw new Error('The equipment tenant schema is partially present; inspect it manually before continuing.');
-          }
-        }
-        try {
-          await connection.query(statement);
-        } catch (error) {
-          const code = typeof error === 'object' && error !== null && 'code' in error
-            ? String(error.code)
-            : 'UNKNOWN';
-          throw new Error(`Migration ${migration.version} statement ${index + 1} failed (${code}).`);
-        }
-      }
-
-      await connection.execute(
-        'INSERT INTO schema_migrations (version, checksum) VALUES (?, ?)',
-        [migration.version, migration.checksum],
-      );
-      console.log(`Applied: ${migration.version}`);
-    }
+    await runMigrations(store, migrations, loaded.parsed?.DB_NAME ?? '');
   } finally {
     connection.release();
     await pool.end();

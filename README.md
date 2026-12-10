@@ -1,6 +1,6 @@
 # MediTrack
 
-MediTrack is an existing hospital equipment inventory application being expanded into a multi-hospital operations platform. It currently includes a Next.js public landing page, login/onboarding and hospital-selection flows, and an Express API backed by MySQL-compatible TiDB Cloud. Authentication and tenant-scoped equipment code are implemented but require the unapplied development migration before they can be exercised against the database.
+MediTrack is an existing hospital equipment inventory application being expanded into a multi-hospital operations platform. It currently includes a Next.js public landing page, login/onboarding and hospital-selection flows, and an Express API backed by MySQL-compatible TiDB Cloud. Authentication and tenant-scoped equipment code are implemented but require completion of the isolated development migration before they can be exercised against persisted identity tables. The first migration attempt left a verified partial schema in `meditrack_dev`; follow the recovery notes in `docs/DATABASE.md` and do not blindly rerun it.
 
 ## Features
 
@@ -165,7 +165,7 @@ No Render or Vercel deployment has been performed, and no public URL is claimed.
 - [Product design notes](./docs/DESIGN.md)
 - [Design system](./docs/DESIGN_SYSTEM.md)
 
-The additive migrations are at `backend/sql/migrations/`. Review them without connecting by running `npm run migrate:plan` from `backend/`. Applying them requires an isolated development database configured in `backend/.env.migration`. Use database name `meditrack_dev`, copy the isolated endpoint host, port, username, password, and TLS setting into that ignored file, keep `NODE_ENV=development`, and set `MIGRATION_TARGET=development`. Never copy production credentials into a development file. The runner refuses `meditrack_db` and production mode. No migration is applied automatically.
+The additive migrations are at `backend/sql/migrations/`. Review them without connecting by running `npm run migrate:plan` from `backend/`. Applying them requires an isolated development database configured in `backend/.env.migration`. Use database name `meditrack_dev`, keep `NODE_ENV=development`, and set `MIGRATION_TARGET=development` and `DB_SSL=true`. The runner loads that exact ignored file, rejects `meditrack_db`, and checks the selected database before DDL. The dev schema is currently partially migrated; do not rerun migrations until the repaired resume logic is reviewed and a separate migration approval is given. No migration runs automatically.
 
 ## Screenshots
 

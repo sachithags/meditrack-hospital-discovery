@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertSafeDevelopmentConfig } from '../src/migrationConfig';
+import { assertSafeDevelopmentConfig, resolveMigrationEnvPath } from '../src/migrationConfig';
+import { assertEquipmentBaseSchema } from '../src/migrationPreflight';
 
 const migrationSql = readFileSync(
   resolve(__dirname, '../sql/migrations/001_multihospital_foundation.sql'),
@@ -69,6 +70,11 @@ describe('development migration target guard', () => {
     expect(() => assertSafeDevelopmentConfig({ ...safeConfig, NODE_ENV: 'production' })).toThrow();
   });
 
+  it('cannot select a different migration environment file through an environment override', () => {
+    expect(resolveMigrationEnvPath('C:/project/backend')).toBe(resolve('C:/project/backend', '.env.migration'));
+    expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_NAME: 'meditrack_db' })).toThrow();
+  });
+
   it('requires verified TLS and an explicit development migration target', () => {
     expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_SSL: 'false' })).toThrow();
     expect(() => assertSafeDevelopmentConfig({ ...safeConfig, MIGRATION_TARGET: 'production' })).toThrow();
@@ -77,5 +83,22 @@ describe('development migration target guard', () => {
   it('requires database settings and a valid port', () => {
     expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_PASSWORD: '' })).toThrow();
     expect(() => assertSafeDevelopmentConfig({ ...safeConfig, DB_PORT: 'not-a-port' })).toThrow();
+  });
+});
+
+describe('development migration base schema preflight', () => {
+  const equipmentColumns = [
+    'id', 'name', 'serial_number', 'category', 'location', 'department', 'status',
+    'maintenance_due', 'notes', 'created_at', 'updated_at',
+  ];
+
+  it('accepts the existing equipment base schema', () => {
+    expect(() => assertEquipmentBaseSchema(equipmentColumns)).not.toThrow();
+  });
+
+  it('stops before any DDL when the development database is empty or incomplete', () => {
+    expect(() => assertEquipmentBaseSchema([])).toThrow(/initialize.*schema\.sql.*do not run seed\.sql/i);
+    expect(() => assertEquipmentBaseSchema(equipmentColumns.filter((column) => column !== 'status')))
+      .toThrow(/initialize.*schema\.sql/i);
   });
 });

@@ -8,7 +8,7 @@ The configured TiDB database is `meditrack_db`. The current live read-only inspe
 
 ## Proposed additive multi-hospital migration
 
-No migration has been run. The first forward-only SQL draft is `backend/sql/migrations/001_multihospital_foundation.sql`. Before any production migration, take and verify a TiDB Cloud backup/export and dry-run this SQL against a separate development/staging database.
+Production has not been migrated. The first development attempt partially applied migration 001 in `meditrack_dev`; see the latest migration status below. Before any production migration, take and verify a TiDB Cloud backup/export and dry-run the corrected migration against an isolated development/staging database.
 
 The follow-up `002_add_viewer_role.sql` adds a read-only `Viewer` membership value while retaining the existing roles. The migration runner applies numbered migrations in order and tracks their checksums.
 
@@ -37,7 +37,9 @@ After Phase B verification, a separate reviewed migration may make `equipment.ho
 - Rollback must be a tested recovery plan; do not rely on dropping the new tables as an automatic rollback.
 - Explicit user approval is required before any TiDB DDL or data write.
 
-The migration runner requires `backend/.env.migration` and now validates the parsed file itself (not inherited shell values): `DB_NAME=meditrack_dev`, `NODE_ENV=development`, `MIGRATION_TARGET=development`, `DB_SSL=true`, and non-empty host, port, user, and password settings. It refuses all other database names, including production `meditrack_db`, and checks `SELECT DATABASE()` matches the exact target before DDL. The port must be a valid TCP port. `npm run migrate:plan` only parses and reports migration files; it opens no database connection. `npm run migrate:dev` applies SQL only after all guards pass. `backend/.env.migration` is not present, so the migrations have not been applied or integration-tested. Unit tests check the target guard and draft safety.
+The migration runner requires `backend/.env.migration` and validates the parsed file itself (not inherited shell values): `DB_NAME=meditrack_dev`, `NODE_ENV=development`, `MIGRATION_TARGET=development`, `DB_SSL=true`, and non-empty host, port, user, and password settings. It always loads this exact file, refuses all other database names including `meditrack_db`, and verifies `SELECT DATABASE()` before DDL. `npm run migrate:plan` only parses files and opens no connection. The latest attempt stopped at the original combined equipment ALTER; nine new tables and the empty ledger remain in `meditrack_dev`, with no checksum recorded. The equipment table still has its original schema and zero rows. Production was not accessed.
+
+Migration 001 requires the original `equipment` table and leaves its existing rows unassigned. The nine tables left by the failed attempt were compared read-only with the migration definitions and match; they are empty. TiDB v8.5.3 rejects the old multi-clause ALTER because later clauses reference `hospital_id` before that column exists in the pre-ALTER schema. The repaired migration now uses separate column, index, foreign-key, and enum statements. The runner compares existing columns, indexes, foreign keys, and table definitions before skipping them, so it can resume only matching partial state and stops on conflicts. Migration 002 runs only after 001 is fully verified and recorded. The code repair and mocked tests are complete, but no further DDL has been approved or run. Do not rerun the old migration or run `seed.sql`.
 
 TiDB foreign-key support is version-dependent: [TiDB Cloud constraint documentation](https://docs.pingcap.com/tidbcloud/constraints/) says support began in v6.6 and became generally available in v8.5. Verify the development cluster version and effective foreign-key behavior before applying these migrations.
 

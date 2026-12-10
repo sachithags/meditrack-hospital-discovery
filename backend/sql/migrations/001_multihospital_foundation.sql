@@ -128,14 +128,19 @@ CREATE TABLE IF NOT EXISTS bed_status_history (
   CONSTRAINT fk_bed_history_user FOREIGN KEY (changed_by_user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
--- This ALTER preserves every current equipment row and leaves hospital_id NULL.
--- The migration runner checks the column, indexes, and constraint before retrying a partial DDL.
-ALTER TABLE equipment
-  ADD COLUMN hospital_id INT NULL,
-  ADD UNIQUE KEY uq_equipment_hospital_id (hospital_id, id),
-  ADD KEY idx_equipment_hospital_status (hospital_id, status),
-  ADD CONSTRAINT fk_equipment_hospital FOREIGN KEY (hospital_id) REFERENCES hospitals(id) ON DELETE RESTRICT,
-  MODIFY COLUMN status ENUM('Available', 'In Use', 'Under Maintenance', 'Out of Service') NULL DEFAULT 'Available';
+-- Keep these changes separate because TiDB validates each ALTER against the current schema.
+-- Each step is independently checked so a missing-checksum retry can resume safely.
+ALTER TABLE equipment ADD COLUMN hospital_id INT NULL;
+
+ALTER TABLE equipment ADD UNIQUE KEY uq_equipment_hospital_id (hospital_id, id);
+
+ALTER TABLE equipment ADD KEY idx_equipment_hospital_status (hospital_id, status);
+
+ALTER TABLE equipment ADD CONSTRAINT fk_equipment_hospital
+  FOREIGN KEY (hospital_id) REFERENCES hospitals(id) ON DELETE RESTRICT;
+
+ALTER TABLE equipment MODIFY COLUMN status
+  ENUM('Available', 'In Use', 'Under Maintenance', 'Out of Service') NULL DEFAULT 'Available';
 
 CREATE TABLE IF NOT EXISTS equipment_status_history (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
