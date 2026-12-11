@@ -10,6 +10,9 @@
 - `.env` files are ignored by Git; the private backend `.env` is not tracked.
 - Auth code now hashes passwords with bcryptjs, stores only SHA-256 hashes of random session tokens, issues 12-hour HttpOnly cookies, requires allowed browser origins for state-changing auth requests, and rate-limits login/onboarding attempts.
 - Equipment endpoints now require a session and verified membership in the `x-hospital-id` context; SQL reads/writes are scoped to that hospital, and Department Managers are constrained to their assigned department.
+- Public discovery API routes (`/api/public/*`) are strictly `GET`-only with Zod validation and expose no `POST`, `PUT`, `PATCH`, or `DELETE` operations.
+- The public Next.js frontend exposes zero authentication/registration barriers or write/admin forms; legacy auth/write routes redirect to `/`.
+- Map provider configuration (`NEXT_PUBLIC_MAP_PROVIDER`) contains no API secrets in frontend source code.
 
 ## Critical gaps
 

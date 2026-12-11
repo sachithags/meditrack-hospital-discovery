@@ -4,33 +4,27 @@
 
 ```mermaid
 flowchart LR
-  Browser[Next.js dashboard] -->|HTTP JSON| API[Express API]
-  API -->|mysql2 prepared SQL| DB[(TiDB Cloud meditrack_db)]
+  Citizen[Citizen / Family Browser] -->|Next.js App Router| Web[Public Discovery Frontend\n/, /maternity, /compare, /equipment, /hospitals/:slug]
+  Web -->|Current Demo Mode| Sample[Illustrative India Sample Dataset]
+  Web -.->|Future Public Read Feed| PublicAPI[Express GET /api/public/*]
+  Staff[Future Hospital Portal] -.->|Session + RBAC| AdminAPI[Express /api/auth, /api/memberships, /api/equipment]
+  PublicAPI -.->|mysql2 prepared SQL| DB[(TiDB Cloud MySQL)]
+  AdminAPI -.->|mysql2 prepared SQL| DB
 ```
 
-The Next.js App Router frontend calls the Express API with a server-issued session cookie. The API validates inputs with Zod, verifies sessions and hospital memberships, and executes prepared SQL through a `mysql2/promise` pool. Equipment reads and writes include the authorized `hospital_id`; Department Managers are further scoped to their assigned department. The migration adding identity and hospital tables has not been applied, so these flows are implemented but not yet database-integration-tested. The existing production `equipment` table has 30 rows and those legacy rows remain unassigned.
+The Next.js App Router frontend serves public, read-only hospital discovery, maternity comparison, side-by-side INR cost comparison, 12-section hospital profiles, and 4-state equipment availability using clearly labeled illustrative sample data (`frontend/lib/hospital-demo-data.ts` and `frontend/lib/demo-data.ts`) while live TiDB connectivity (`ER_ACCESS_DENIED_ERROR`) and hospital directory onboarding remain pending.
 
-## Planned boundaries
+Legacy operational routes (`/dashboard`, `/login`, `/register`, `/hospitals`, `/members`, `/equipment/new`, `/equipment/[id]/edit`) perform server-side redirects to `/` so no authentication wall or public mutation controls are exposed.
 
-The design separates authentication, membership authorization, domain services, SQL queries, and HTTP controllers. A hospital context is resolved from the authenticated user's membership; a `hospital_id` supplied by a browser is never sufficient authorization. Current equipment reads/writes verify membership server-side. Other future hospital-owned modules must use the same boundary.
-
-The frontend now has a public landing page, login and onboarding forms, hospital selection, and a client-side session gate. It stores only the selected hospital ID in tab-scoped session storage; the API independently verifies membership on each request.
-
-## Request flow
-
-1. Express middleware handles security headers, CORS, and JSON parsing.
-2. A route wraps its async controller so failures reach the central error handler.
-3. Zod validates request input and query parameters.
-4. Controllers execute parameterized SQL through the shared pool.
-5. Responses use the existing success/error JSON envelope.
+On the backend, Express validates inputs with Zod, enforces Helmet security headers and CORS origin allowlisting, provides `GET`-only `/api/public/*` discovery endpoints, and preserves session-gated `/api/auth`, `/api/memberships`, and `/api/equipment` routes.
 
 ## Product boundary
 
-MediTrack manages hospital equipment and facilities. The planned modules cover hospitals, departments, wards, beds, equipment, maintenance, and operational audit events. Patient diagnoses, medical histories, and clinical records are out of scope.
+MediTrack focuses on hospital discovery, INR cost transparency, bed freshness tracking, maternity readiness, and biomedical equipment availability. Patient diagnoses, clinical notes, and medical histories are out of scope. MediTrack is not an emergency dispatch or reservation system.
 
 ## Current limitations
 
-- The identity and tenant tables exist only in unapplied migration files, so live login and tenant access remain unavailable pending an isolated migration and integration tests.
-- Existing equipment rows have no hospital relationship until the approved nullable-column migration runs; they will remain unassigned and hidden from hospital-scoped queries.
-- Beds, wards, maintenance tasks, reports, and activity history are not implemented.
-- The frontend is currently an equipment dashboard with add/edit flows; it is not an authenticated SaaS workspace.
+- Live TiDB Cloud access currently fails with `ER_ACCESS_DENIED_ERROR`, and migration `003_public_hospital_discovery.sql` has not been applied to TiDB.
+- Frontend discovery currently uses illustrative sample data without verified phone numbers or street addresses.
+- Map provider credentials (`NEXT_PUBLIC_MAP_PROVIDER`) are not configured; map view displays an honest integration placeholder.
+- The authenticated Hospital Representative Portal for managing hospital profiles, beds, prices, and verification evidence is architecturally prepared on the backend and planned as a future milestone.

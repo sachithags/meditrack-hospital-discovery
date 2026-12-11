@@ -46,3 +46,18 @@ TiDB foreign-key support is version-dependent: [TiDB Cloud constraint documentat
 ## Approval gate
 
 Phase A is a proposal only. No DDL or data writes have been run. Before applying it, review and approve the additive table list, nullable `equipment.hospital_id`, backup plan, and the rule that legacy equipment stays unassigned until a real hospital is identified.
+
+## Public Discovery Extension (`003_public_hospital_discovery.sql`)
+
+To support citizen hospital discovery, INR affordability comparison, bed freshness tracking, and 4-state equipment availability without altering existing `001` table definitions or legacy `equipment` rows, migration `003_public_hospital_discovery.sql` defines 9 additive tables:
+
+- `verification_sources` — Source metadata and default freshness intervals.
+- `hospital_profiles` — Public slug, ownership type (`Government`, `Private`, `Trust`, `Charitable`), emergency/maternity/ICU/NICU/diagnostics/blood-bank flags, accepted schemes JSON, contact confirmation notes, and profile verification metadata.
+- `hospital_locations` — Indian locality, city, district, state, 6-digit `pin_code`, coordinates, and verified-address flag.
+- `hospital_services` — Maternity, emergency, critical care, diagnostic, and specialty capabilities.
+- `hospital_beds` & `bed_availability_updates` — Bed counts/statuses across 7 categories (`General ward`, `Private room`, `ICU`, `NICU`, `Maternity`, `Emergency`, `Pediatric`) with expiry timestamps (`expires_at`) and update audit records.
+- `treatment_prices` — INR (`currency = 'INR'`) minimum and maximum cost ranges, included/excluded services JSON, and verification source/timestamps.
+- `equipment_availability` — Links hospitals (and optionally legacy `equipment(id)`) across 12 equipment modalities while separating `exists_at_hospital`, `is_operational`, `is_available_for_patient_use`, and `access_state`.
+- `availability_history` — Unified verification and freshness audit log.
+
+`npm run migrate:plan` verifies all 3 migrations (`001`=17 statements, `002`=1 statement, `003`=9 statements) offline (`databaseConnectionOpened: false`). Migration `003` has not been executed against TiDB pending explicit approval and restored database credentials.

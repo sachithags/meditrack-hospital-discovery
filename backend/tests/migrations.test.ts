@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { assertSafeDevelopmentConfig, resolveMigrationEnvPath } from '../src/migrationConfig';
+import { parseMigrationOperation } from '../src/migrationObjects';
 import { assertEquipmentBaseSchema } from '../src/migrationPreflight';
 
 const migrationSql = readFileSync(
@@ -9,6 +10,10 @@ const migrationSql = readFileSync(
 );
 const rolesMigrationSql = readFileSync(
   resolve(__dirname, '../sql/migrations/002_add_viewer_role.sql'),
+  'utf8',
+);
+const discoveryMigrationSql = readFileSync(
+  resolve(__dirname, '../sql/migrations/003_public_hospital_discovery.sql'),
   'utf8',
 );
 
@@ -44,6 +49,36 @@ describe('multi-hospital foundation migration draft', () => {
   it('adds the Viewer role without deleting or rewriting existing memberships', () => {
     expect(rolesMigrationSql).toMatch(/MODIFY COLUMN role ENUM[\s\S]*'Viewer'/i);
     expect(rolesMigrationSql).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE)\b/i);
+  });
+
+  it('adds public discovery, affordability, bed freshness and equipment availability tables safely', () => {
+    for (const table of [
+      'verification_sources',
+      'hospital_profiles',
+      'hospital_locations',
+      'hospital_services',
+      'hospital_beds',
+      'bed_availability_updates',
+      'treatment_prices',
+      'equipment_availability',
+      'availability_history',
+    ]) {
+      expect(discoveryMigrationSql).toMatch(new RegExp(`CREATE TABLE IF NOT EXISTS ${table}\\b`, 'i'));
+    }
+    expect(discoveryMigrationSql).not.toMatch(/\b(DROP|TRUNCATE|DELETE\s+FROM)\b/i);
+    expect(discoveryMigrationSql).not.toMatch(/\bUPDATE\s+equipment\b/i);
+
+    const statements = discoveryMigrationSql
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n')
+      .split(/;\s*(?:\r?\n|$)/)
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    expect(statements).toHaveLength(9);
+    for (const statement of statements) {
+      expect(() => parseMigrationOperation(statement)).not.toThrow();
+    }
   });
 });
 

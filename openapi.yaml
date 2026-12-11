@@ -241,6 +241,71 @@ paths:
           $ref: '#/components/responses/ApiError'
         '500':
           $ref: '#/components/responses/ApiError'
+  /api/public/hospitals:
+    get:
+      summary: Search and filter public hospital discovery profiles (read-only)
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: location
+          schema: { type: string }
+        - in: query
+          name: pinCode
+          schema: { type: string, pattern: '^\d{6}$' }
+        - in: query
+          name: lat
+          schema: { type: number }
+        - in: query
+          name: lng
+          schema: { type: number }
+        - in: query
+          name: radiusKm
+          schema: { type: number }
+        - in: query
+          name: ownershipType
+          schema: { type: string, enum: [Government, Private, Trust, Charitable] }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [nearest, lowest-cost, highest-coverage, recently-verified] }
+      responses:
+        '200': { description: Public hospital discovery results }
+        '400': { $ref: '#/components/responses/ApiError' }
+  /api/public/hospitals/{idOrSlug}:
+    get:
+      summary: Get detailed public profile for a hospital by ID or slug
+      parameters:
+        - in: path
+          name: idOrSlug
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Public hospital profile with beds, 4-state equipment, INR costs, and verification history }
+        '404': { $ref: '#/components/responses/ApiError' }
+  /api/public/maternity:
+    get:
+      summary: Search maternity-ready hospitals with delivery, NICU, and blood bank filters
+      responses:
+        '200': { description: Maternity hospital results }
+        '400': { $ref: '#/components/responses/ApiError' }
+  /api/public/compare:
+    get:
+      summary: Compare 1 to 4 hospitals side by side
+      parameters:
+        - in: query
+          name: ids
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Side-by-side hospital comparison data }
+        '400': { $ref: '#/components/responses/ApiError' }
+  /api/public/equipment:
+    get:
+      summary: Search 4-state public equipment availability across hospitals
+      responses:
+        '200': { description: Equipment availability results }
+        '400': { $ref: '#/components/responses/ApiError' }
 components:
   securitySchemes:
     cookieSession:

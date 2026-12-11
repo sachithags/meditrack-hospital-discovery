@@ -2,9 +2,258 @@
 
 Last updated: 2026-12-11
 Project name: MediTrack
-Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\i-m-building-meditrack-a-hospital`
+Project directory: `C:\Users\Sachitha G S\Documents\Codex\2026-12-10\MediTrack`
 
-## Existing files
+## Milestone 10 — Documentation, Limitations & Final Handoff — 2026-12-11
+
+### Completed across Milestones 1–10
+- **Citizen hospital discovery & comparison platform (`frontend/`):**
+  - `/` (`HospitalDiscoveryHome.tsx`): Location-first Indian hospital search (explicit-permission GPS + manual city/locality/PIN), 8 example searches, full filtering & sorting, List/Map toggle (`HospitalMapPlaceholder.tsx`), `"Add to compare"` tray, and emergency guidance.
+  - `/maternity` (`MaternityDiscoveryView.tsx`): Dedicated *"Find maternity hospitals near you."* workflow covering all 9 maternity/NICU/blood-bank capabilities, INR delivery/C-section/consultation/room cost ranges, and prominent labour/emergency alert.
+  - `/compare` (`HospitalCompareView.tsx`): Side-by-side comparison for up to 4 hospitals across 14 criteria with desktop matrix, mobile cards, and affordability safety notice.
+  - `/hospitals/[slug]` (`HospitalDetailsView.tsx`): 12-section hospital profile pages with bed freshness expiry, 4-state equipment breakdown, INR cost ranges, scheme info, verification history, and map placeholder.
+  - `/equipment` (`HospitalEquipmentFinder.tsx` + preserved `PublicDashboard.tsx`): Search across all 12 equipment types with explicit 4-state distinction alongside the preserved equipment monitoring & maintenance view.
+  - `VerificationBadge.tsx` & `evaluateVerificationFreshness`: Automatic stale-data expiry (`Verification expired`) and suppression of outdated bed counts.
+- **Database schema & read-only backend API (`backend/`):**
+  - Prepared additive `003_public_hospital_discovery.sql` (9 new tables) without altering existing tables or running DDL on TiDB.
+  - Implemented `GET`-only `/api/public/*` routes (`/hospitals`, `/hospitals/:idOrSlug`, `/maternity`, `/compare`, `/equipment`), Zod validators, `openapi.yaml` updates, and Jest/Supertest tests (`6 suites, 82 tests passed`).
+- **Documentation (`README.md`, `PROJECT_STATUS.md`, `docs/DATABASE.md`):** Updated with full platform architecture, sample-data boundaries, verified test evidence, remaining limitations, and future authenticated hospital portal requirements.
+
+### Remaining limitations & next steps
+1. **Live TiDB connectivity (`ER_ACCESS_DENIED_ERROR`):** Restore verified TiDB credentials, approve running `003_public_hospital_discovery.sql` on `meditrack_dev` first, and connect `/api/public/*` to live verified records.
+2. **Real hospital onboarding & portal:** Build authenticated hospital representative portal workflows behind existing `requireAuth`/`requireHospitalAccess` middleware so hospitals can submit verified addresses, contact numbers, bed updates, equipment availability, and INR pricing.
+3. **Map provider credentials:** Configure `NEXT_PUBLIC_MAP_PROVIDER` and verified hospital coordinates when ready to enable interactive map tiles and turn-by-turn directions.
+4. **Deployment & GitHub push:** Not executed; ready for final review when desired.
+
+---
+
+## Milestone 9 — End-to-End Journeys, Accessibility, Responsive & API Verification — 2026-12-11
+
+### Verification completed
+- **Backend (`backend/`):**
+  - `npm run build` (`tsc`) — passed with 0 errors.
+  - `npm run migrate:plan` — passed (`databaseConnectionOpened: false`, 3 migrations: `001`=17, `002`=1, `003`=9).
+  - `npm test` (`jest --runInBand`) — **6 test suites passed, 82 tests passed** (mocked SQL pool).
+- **Frontend (`frontend/`):**
+  - `npm run lint` (`tsc --noEmit`) — passed with 0 errors.
+  - `npm run build` (`next build`) — passed with all 20 routes compiled cleanly.
+- **Headless Chrome E2E, Accessibility & Responsive Audit (`127.0.0.1:3012`):**
+  - **Accessibility & viewports:** Verified `/`, `/maternity`, `/compare`, `/equipment`, and `/hospitals/sample-government-maternity-general-bengaluru` each have `1` `<h1>`, a `skip-link`, `0` unlabeled form controls, `0` runtime exceptions, and `overflow: false` at `360px`, `390px`, `768px`, and `1280px`.
+  - **Journey A (Maternity):** `/maternity` PIN `560038` + `Normal delivery` + `C-section` + `NICU` returned 6 matching hospitals (`~0.1 km away`) with urgent labour warning.
+  - **Journey B (Emergency):** `/` PIN `400012` + `Emergency services` returned Mumbai sample hospital (`~0 km away`) with emergency non-availability warning.
+  - **Journey C (Equipment):** `/equipment` PIN `560034` + `MRI` returned 4 matching MRI records with 4 distinct availability states.
+  - **Journey D (Comparison):** Selecting 3 hospitals on `/` opened `/compare` with 3 columns, 14 comparison rows, and the affordability safety disclaimer.
+  - **Read-only route security:** Confirmed `/dashboard`, `/login`, `/register`, `/hospitals`, `/members`, `/equipment/new`, and `/equipment/1/edit` return HTTP `307` redirects.
+
+### Next milestone
+- **Milestone 10:** Finalize `README.md`, `PROJECT_STATUS.md`, and `docs/DATABASE.md` with completed functionality, limitations, and live TiDB/portal next steps.
+
+---
+
+## Milestone 8 — Verification Metadata, Freshness & Source Transparency — 2026-12-11
+
+### Implemented
+- **Unified freshness evaluator (`frontend/lib/hospital-demo-data.ts`):** Added `evaluateVerificationFreshness` and `VerificationFreshnessSummary` to evaluate source attribution, verification status (`Verified`, `Expired`, `Unverified`), last verified IST timestamp, expiry window, and confirmation requirements across all hospital, bed, equipment, and cost records.
+- **Reusable `VerificationBadge` (`frontend/components/VerificationBadge.tsx`):** Displays verification status pills, source names, last verified timestamps, freshness windows, and `Hospital confirmation required` notices consistently across `/`, `/compare`, and `/hospitals/[slug]`.
+- **Stale-data count suppression (`HospitalDetailsView.tsx`, `HospitalCompareView.tsx`):** Outdated bed records automatically transition to `Verification expired` and suppress stale available bed counts so expired snapshots are never presented as live availability.
+
+### Verification completed (Milestone 8)
+- `npm run lint` (`tsc --noEmit` in `frontend/`) — passed with 0 errors.
+- `npm run build` (`next build` in `frontend/`) — passed with all 20 routes built cleanly.
+- Headless Chrome verification (`127.0.0.1:3012`):
+  - Verified 8 `VerificationBadge` boxes and confirmation tags render cleanly on `/` (`overflow: false`).
+  - Verified `/hospitals/sample-trust-multispecialty-koramangala` displays `Available — verified` for fresh ICU beds (`5 of 20`) while marking expired General ward beds as `Verification expired` and suppressing the stale `18 of 60` bed count (`overflow: false` at `1280px` and `360px`).
+
+### Next milestone
+- **Milestone 9:** Comprehensive verification of responsive layouts (`360px`, `390px`, `768px`, `1280px`), accessibility checks, backend API & migration tests, and all 4 end-to-end citizen user journeys (Journeys A, B, C, and D).
+
+---
+
+## Milestone 7 — Location & Map Provider Integration Adapter — 2026-12-11
+
+### Implemented
+- **Map provider adapter (`frontend/lib/map-provider.ts`) & config template (`frontend/.env.example`):**
+  - Checks `NEXT_PUBLIC_MAP_PROVIDER` (`'none' | 'osm' | 'google' | 'mappls'`) without exposing any API secrets in frontend source code.
+  - `buildDirectionsUrl` returns external directions URLs only when a map provider is configured and verified hospital coordinates/addresses exist; returns `null` on unverified/illustrative coordinates.
+- **List/Map toggle & placeholder (`frontend/components/HospitalMapPlaceholder.tsx`, `frontend/components/HospitalDiscoveryHome.tsx`, `frontend/components/HospitalDetailsView.tsx`):**
+  - Added `List view` / `Map view` toggle alongside the distance radius filter (`5 km`, `10 km`, `25 km`).
+  - Displays an honest map integration placeholder when no map API key is configured, showing structured distance and locality details without fabricating map tiles or pins.
+
+### Verification completed (Milestone 7)
+- `npm run lint` (`tsc --noEmit` in `frontend/`) — passed with 0 errors.
+- `npm run build` (`next build` in `frontend/`) — passed with all 20 routes built cleanly.
+- Headless Chrome verification (`127.0.0.1:3012`):
+  - Verified PIN `560038` + `Within 10 km` radius + `Map view` toggle displays 4 matching hospitals (`~0.1 km away`), map integration placeholder notice, `Directions pending map setup`, and `overflow: false` across `1280px`, `768px`, `390px`, and `360px`.
+
+### Next milestone
+- **Milestone 8:** Verification metadata, stale-data handling, source transparency badges, and fresh-vs-expired visual indicators across all discovery, comparison, and details surfaces.
+
+---
+
+## Milestone 6 — Hospital-Connected Equipment Availability Integration — 2026-12-11
+
+### Implemented
+- **All 12 equipment modalities & 4-state search (`frontend/lib/hospital-demo-data.ts`):** Added `Patient Monitor` and `Infusion Pump` sample entries so all 12 modalities (`MRI`, `CT Scanner`, `X-Ray`, `Ultrasound`, `ECG`, `Ventilator`, `Infusion Pump`, `Defibrillator`, `Dialysis Machine`, `Anaesthesia Workstation`, `Patient Monitor`, `NICU Equipment`) are represented, along with `ALL_EQUIPMENT_MODALITIES` and `searchHospitalEquipment`.
+- **Hospital Equipment Finder (`frontend/components/HospitalEquipmentFinder.tsx`) integrated on `/equipment` (`frontend/app/equipment/page.tsx`):**
+  - Search by equipment/hospital, locality/PIN code, browser location permission, modality (all 12 types), and availability state (`available_for_patient_use`, `operational`, `exists_at_hospital`, `unverified`).
+  - Separately displays `Exists at hospital`, `Operational`, `Available for patient use`, and `Last verified` on every card, with `"Add to compare"` and `/hospitals/[slug]` links.
+  - Preserves the standalone `PublicDashboard` equipment monitoring & maintenance view cleanly below via `embedded` mode in `frontend/components/PublicDashboard.tsx`.
+
+### Verification completed (Milestone 6)
+- `npm run lint` (`tsc --noEmit` in `frontend/`) — passed with 0 errors.
+- `npm run build` (`next build` in `frontend/`) — passed with all 20 routes built cleanly.
+- Headless Chrome verification (`127.0.0.1:3012/equipment`):
+  - Verified 12 modality options, 4 state options, 18 hospital equipment cards, single unified header, and preserved `PublicDashboard` below.
+  - Verified Journey C (`MRI` + PIN `560034`) returns 4 MRI matches led by `1.5T Wide-Bore MRI Scanner` (`~0 km away`) with all 4 states clearly separated.
+  - Verified `overflow: false` at `1280px`, `768px`, `390px`, and `360px`.
+
+### Next milestone
+- **Milestone 7:** Location & map integration adapter (list/map view toggle, radius search, safe map-provider directions link builder, and documented map-key integration placeholder without faking map tiles).
+
+---
+
+## Milestone 5 — Database Schema & Read-Only Public Discovery API — 2026-12-11
+
+### Implemented
+- **Additive SQL migration (`backend/sql/migrations/003_public_hospital_discovery.sql`):** Prepared without executing against any live TiDB database. Adds 9 additive tables referencing `hospitals(id)`, `equipment(id)`, and `users(id)` without dropping or altering `001` tables: `verification_sources`, `hospital_profiles`, `hospital_locations`, `hospital_services`, `hospital_beds`, `bed_availability_updates`, `treatment_prices`, `equipment_availability`, and `availability_history`.
+- **Read-only public backend API (`backend/src/`):**
+  - Validators: `backend/src/validators/publicDiscovery.ts` (Indian 6-digit `pinCode`, optional lat/lng/radius, ownership type, modality, cost range, bed status, sort options, 1–4 compare IDs).
+  - Controller & routes: `backend/src/controllers/publicDiscovery.ts` and `backend/src/routes/publicDiscovery.ts`, mounted at `/api/public` in `backend/src/app.ts` (`GET`-only; zero public `POST`/`PUT`/`PATCH`/`DELETE` routes).
+  - Endpoints: `GET /api/public/hospitals`, `GET /api/public/hospitals/:idOrSlug`, `GET /api/public/maternity`, `GET /api/public/compare`, and `GET /api/public/equipment`.
+  - Automatic bed freshness handling (`resolveEffectiveBedStatus`) marks expired bed records as `Verification expired` and hides stale counts; `haversineKm` computes distances when coordinates are supplied.
+- **OpenAPI & tests:** Updated `openapi.yaml` with `/api/public/*` paths; added `backend/tests/publicDiscovery.test.ts` and expanded `backend/tests/migrations.test.ts` to verify all 9 statements of `003_public_hospital_discovery.sql` parse via `parseMigrationOperation`.
+
+### Verification completed (Milestone 5)
+- `npm run build` (`tsc` in `backend/`) — passed with 0 errors.
+- `npm run migrate:plan` (`backend/`) — passed (`databaseConnectionOpened: false`, 3 migrations listed: `001`=17, `002`=1, `003`=9).
+- `npm test` (`jest --runInBand` in `backend/`) — **6 test suites passed, 82 tests passed** (mocked SQL pool; no live TiDB queries or writes executed).
+
+### Next milestone
+- **Milestone 6:** Connect hospital equipment availability across all 12+ modalities with 4-state clarity (`exists`, `operational`, `patient_access`, `unverified`) between `/`, `/equipment`, and `/hospitals/[slug]`.
+
+---
+
+## Milestone 4 — Side-by-Side Comparison & Maternity Discovery — 2026-12-11
+
+### Implemented
+- **Shared comparison state (`frontend/lib/compare-selection.ts`):** Persists up to 4 selected hospital IDs across `/`, `/maternity`, and `/compare` via `localStorage` and custom events, fixing synchronous rapid multi-selection by reading the latest stored selection before toggling.
+- **Hospital affordability comparison (`/compare` via `frontend/app/compare/page.tsx` & `frontend/components/HospitalCompareView.tsx`):**
+  - Side-by-side desktop table (14 rows covering distance, hospital type, INR treatment cost ranges with included/excluded services & source, consultation charges, room charges, specialties, maternity services, ICU/NICU, diagnostic facilities, 4-state equipment availability, bed availability, schemes accepted, last verification date, and confirmation actions) plus responsive mobile comparison cards.
+  - Added illustrative consultation & room charge estimates to `frontend/lib/hospital-demo-data.ts` alongside `getHospitalChargeByCategory` and `getTreatmentCostByKeyword`.
+  - Includes explicit safety disclaimer that lowest cost does not automatically indicate the safest care.
+- **Dedicated maternity discovery & comparison (`/maternity` via `frontend/app/maternity/page.tsx` & `frontend/components/MaternityDiscoveryView.tsx`):**
+  - Features *"Find maternity hospitals near you."*, a prominent labour/emergency alert, location/PIN search + explicit browser location detection, all 9 maternity service/facility filters (normal delivery, C-section, obstetrics & gynecology, labour/delivery rooms, emergency obstetric care, NICU, blood bank access, 24h maternity emergency, neonatal care), INR normal delivery & C-section ranges, consultation/room charges, scheme eligibility, bed verification status, and comparison selection.
+- **Homepage compare tray (`frontend/components/HospitalDiscoveryHome.tsx`):** Added `"Add to compare"` buttons, floating comparison tray, and top navigation links to `/maternity` and `/compare`.
+
+### Verification completed (Milestone 4)
+- `npm run lint` (`tsc --noEmit` in `frontend/`) — passed with 0 errors.
+- `npm run build` (`next build` in `frontend/`, run outside sandbox after repeated sandbox `EPERM` on `.segments` `mkdir`) — passed with all 20 routes (`/`, `/maternity`, `/compare`, `/equipment`, `/hospitals/[slug]`, etc.) compiled cleanly.
+- Headless Chrome verification (`127.0.0.1:3012`):
+  - Verified selecting 3 hospitals on `/` updates the floating tray (`3 of 4 hospitals selected for comparison`) and opens `/compare` with 3 columns and 14 rows (`overflow: false` at `1280px`, `768px`, `390px`, `360px` with 3 mobile cards).
+  - Verified `/maternity` renders the heading, emergency alert, 8 initial cards, and PIN `560038` + `NICU` filtering (`6` cards, nearest `~0.1 km away`), with `overflow: false` across `1280px`, `768px`, `390px`, and `360px`.
+
+### Next milestone
+- **Milestone 5:** Scalable database schema migration (`003_public_hospital_discovery.sql`) and backend read-only public API endpoints (`/api/public/hospitals`, `/api/public/hospitals/:id`, `/api/public/maternity`, `/api/public/compare`, `/api/public/equipment`) with Zod validation and Jest/Supertest tests (without running DDL against the live database).
+
+---
+
+## Milestone 3 — Hospital Filtering, Sorting & Details Pages — 2026-12-11
+
+### Implemented
+- **Expanded illustrative India sample dataset (`frontend/lib/hospital-demo-data.ts`):** Added Chennai (`600003`) and Hyderabad (`500082`) entries (8 illustrative hospitals total across 5 Indian cities), plus `HospitalSearchFilters`, `HospitalSortOption`, `getVerifiedFacilityCoverageScore`, `getLowestEstimatedCostInr`, `getHospitalBySlug`, `getAllHospitalSpecialties`, and `getAllEquipmentModalities`.
+- **Full filter & sort controls (`frontend/components/HospitalDiscoveryHome.tsx`):**
+  - Filter by hospital type (`Government`, `Private`, `Trust`, `Charitable`), specialty, INR estimated cost range (`Under ₹10,000`, `₹10,000 – ₹30,000`, `Above ₹30,000`), bed availability, essential equipment modality, distance radius (`5 km`, `10 km`, `25 km` when location is set), and facility toggles (`Emergency services`, `Maternity services`, `NICU`, `ICU`, `Diagnostic facilities`).
+  - Sort by `Nearest first`, `Lowest estimated cost (INR)`, `Highest verified facility coverage`, and `Recently verified availability`.
+- **Dedicated Hospital Details Page (`frontend/app/hospitals/[slug]/page.tsx` & `frontend/components/HospitalDetailsView.tsx`):**
+  - Statically generated (`generateStaticParams`) for all 8 hospital profiles with all 12 required sections: overview, address & location (with map placeholder notice), contact confirmation state, medical specialties, 9-point maternity & emergency checklist, bed availability with freshness check, 4-state equipment & diagnostics breakdown, INR cost ranges (included/excluded services + source), insurance/government schemes, verification history table, last updated timestamp, and navigation back to search.
+
+### Verification completed (Milestone 3)
+- `npm run lint` (`tsc --noEmit` in `frontend/`) — passed with 0 errors.
+- `npm run build` (`next build` in `frontend/`) — passed with 18 static/SSG pages built cleanly.
+- Headless Chrome verification (`127.0.0.1:3012`):
+  - Verified 8 initial cards, Government filter (`4`), MRI equipment filter (`4`), and lowest-cost sort (`Sample Government General & Imaging Hospital — Park Town (Illustrative)`, `₹1,200 – ₹4,800`).
+  - Verified navigation to `/hospitals/sample-government-hospital-park-town-chennai`, presence of all detail sections, and `overflow: false` at `1280px`, `768px`, `390px`, and `360px`.
+
+### Next milestone
+- **Milestone 4:** Side-by-side hospital affordability comparison (`/compare` + persistent selection tray for up to 4 hospitals) and dedicated maternity discovery & comparison workflow (`/maternity`).
+
+---
+
+## Milestone 2 — Hospital Search & Discovery Homepage — 2026-12-11
+
+### Implemented
+- **Domain types & illustrative India sample dataset:** Created `frontend/lib/hospital-types.ts` and `frontend/lib/hospital-demo-data.ts` modeling 6 illustrative Indian hospitals across Bengaluru (`560002`, `560038`, `560034`, `560010`), Mumbai (`400012`), and New Delhi (`110029`), covering `Government`, `Charitable`, `Trust`, and `Private` types, INR (`₹`) cost ranges, bed verification/expiry logic (`effectiveBedStatus`), and 4-state equipment access (`equipmentAccessLabel`).
+- **Hospital discovery homepage (`/`):** Created `frontend/components/HospitalDiscoveryHome.tsx` and wired `frontend/app/page.tsx` with:
+  - Heading *"Find the right hospital near you."* and subtitle *"Compare nearby hospitals by services, estimated costs, facilities and availability."*
+  - Explicit-permission browser geolocation (`Use my location`), manual city/locality/PIN code search, and unified hospital/service/treatment/equipment search.
+  - All 8 clickable example searches and a dedicated *"Find maternity hospitals near you."* section with labour/emergency guidance.
+  - Responsive hospital discovery cards and an accessible summary detail modal without fabricated ratings, reviews, phone numbers, or live bed claims.
+- **Preserved equipment monitor:** Moved the existing `PublicDashboard` equipment monitoring view to `frontend/app/equipment/page.tsx` (`/equipment`) and linked it from the header and About section.
+
+### Verification completed (Milestone 2)
+- `npm run lint` (`tsc --noEmit` in `frontend/`) — passed with 0 errors.
+- `npm run build` (`next build` in `frontend/`) — passed with all 10 routes (`/`, `/equipment`, `/dashboard`, etc.) built cleanly.
+- Headless Chrome verification against `next start` (`127.0.0.1:3012`):
+  - Verified `/` heading, subtitle, maternity heading, 6 cards, 8 example search chips, and `overflow: false` at `1280px`.
+  - Verified PIN `560038` location matching (`Sample Seva Charitable Maternity & Care Center (Illustrative)`, `~0.1 km away`), MRI example chip (`3` cards), and detail modal opening/closing.
+  - Verified `overflow: false` at `768px`, `390px`, and `360px`, and verified `/equipment` renders cleanly with `overflow360: false`.
+
+### Next milestone
+- **Milestone 3:** Full hospital listing filters, sorting options, and dedicated `/hospitals/[slug]` hospital details pages.
+
+---
+
+## Milestone 1 — Codebase Audit & Platform Transformation Plan — 2026-12-11
+
+### Inspection summary
+- **Frontend (`frontend/`):** Next.js 16.5.1 (App Router), React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.5. Currently serves a read-only equipment information page (`PublicDashboard.tsx`, `DashboardCharts.tsx`, `MaintenanceOverview.tsx`) backed by `frontend/lib/demo-data.ts` (24 sample equipment items). `frontend/.env.example` contains only `NEXT_PUBLIC_API_URL`; no map provider API keys or SDKs are configured.
+- **Backend (`backend/`):** Express 5, TypeScript, `mysql2/promise`, Zod, Helmet, CORS, `bcryptjs`, `express-rate-limit`. Verified `npm run build` (`tsc`) and `npm test` (`jest --runInBand`: 5 suites, 73 mocked tests passing). Routes currently cover `/health`, `/api/auth/*`, `/api/memberships/*`, and session/hospital-scoped `/api/equipment/*`. No public hospital discovery, maternity, bed availability, cost comparison, or verification-source endpoints exist yet.
+- **Database & migrations (`backend/sql/`):** Base `equipment` table in `schema.sql`; additive migrations `001_multihospital_foundation.sql` (users, hospitals, departments, memberships, sessions, login attempts, wards, beds, bed history, `equipment.hospital_id`, equipment history, maintenance tasks, audit logs) and `002_add_viewer_role.sql` (Viewer role). Migrations have been applied only to isolated `meditrack_dev` per earlier logs; production `meditrack_db` remains unmigrated and live TiDB connectivity is treated as unavailable (`ER_ACCESS_DENIED_ERROR`). No database writes or DDL were executed in Milestone 1.
+- **Gap summary:** `hospitals` and `equipment` lack Indian locality/PIN/geolocation indexing, hospital ownership types (`Government`, `Private`, `Trust`, `Charitable`), structured bed-category freshness/verification fields, INR treatment cost ranges (`min`/`max`, included/excluded services, scheme acceptance), four-state equipment availability (`exists`, `operational`, `patient_access`, `unverified`), verification sources, and citizen discovery/comparison/maternity/hospital-detail UI routes.
+
+### Milestone status
+- **Milestone 1 (Inspection & Implementation Plan):** Completed; awaiting confirmation to begin Milestone 2 (Homepage redesign for hospital search & discovery).
+
+---
+
+## Public Read-Only Dashboard & Citizen-Friendly UX Redesign — 2026-12-11
+
+### Architecture & public access
+- **Homepage `/` opens directly to the public equipment information view:** `frontend/app/page.tsx` renders `PublicDashboard`, and `frontend/app/layout.tsx` does not wrap routes in `AuthGate`.
+- **Read-only security posture:** Removed public login/register links, authentication redirects, and write/admin UI from the public experience. Legacy routes (`/dashboard`, `/login`, `/register`, `/hospitals`, `/members`, `/equipment/new`, `/equipment/[id]/edit`) perform server-side `redirect('/')`.
+- **Backend preservation:** All existing files under `backend/` were preserved untouched; no TiDB queries, migrations, or seed scripts were executed.
+
+### Sample data & transparency
+- `frontend/lib/demo-data.ts` holds 24 illustrative equipment records (`SAMPLE-*` reference IDs, illustrative sample hospital names, facility departments/locations, last maintenance dates, next service dates, and `HospitalDirectoryInfo` placeholder types for future verified addresses/contact details).
+- Removed repetitive `DEMO DATA` badges, the oversized header disclaimer, technical jargon, and fake local refresh timestamps.
+- Kept one clear, subtle notice near the title (*"Sample information — not live hospital availability."*), a clear non-emergency notice (*"For emergencies, contact your local emergency services or the hospital directly. This website does not confirm real-time equipment availability."*), and an explanation in the About section.
+
+### Reorganized 6-section flow
+1. **Simple introduction and search:** Sticky header navigation (with mobile menu drawer), clear title (*"Find information about essential medical equipment"*), prominent search across equipment name, category, hospital name, department, and location, plus quick category chips and emergency guidance.
+2. **Equipment category overview:** Plain-language category cards (`MRI Scanners`, `Ventilators`, `ECG Monitors`, `X-Ray Systems`, `Critical Care & Support`) with calculated counts and a secondary category distribution bar chart (`DashboardCharts.tsx`).
+3. **Equipment status summary:** Four calculated cards (`Total equipment`: 24, `Equipment available`: 11, `Currently in use`: 9, `Under maintenance`: 4) using plain status explanations and a secondary status breakdown chart.
+4. **Equipment list with filters:** Search, category, status, and maintenance schedule filters, responsive desktop table + mobile cards, and an accessible detail modal showing hospital name, department, facility location, last maintenance date, next service date, notes, and an honest unverified-hospital-contact notice.
+5. **Maintenance information (`MaintenanceOverview.tsx`):** Tiered maintenance counts (overdue, due within 14 days, scheduled later) and clickable upcoming/overdue items.
+6. **About MediTrack and data limitations:** Explains the illustrative sample dataset, non-emergency/non-booking scope, and planned hospital-connected directory features.
+
+### Verification completed (latest)
+- Frontend TypeScript check (`npm run lint` / `tsc --noEmit`) — passed with zero errors.
+- Frontend production build (`npm run build`) — passed with all 9 routes built cleanly.
+- Headless Chrome verification against `next start` (`127.0.0.1:3012`):
+  - Verified homepage renders the new heading, subtitle, sample-data notice, emergency guidance, zero `DEMO DATA` badges, and consistent calculated status counts (`24`, `11`, `9`, `4`).
+  - Verified live search (`Ventilator` → 6 rows), status filter (`Available` → 11 rows), and filter reset (24 rows).
+  - Verified detail modal open/close, status explanation, and unverified hospital contact notice.
+  - Verified responsive layouts with zero horizontal overflow at `1280px`, `768px`, `390px`, and `360px` (including mobile cards, mobile navigation drawer with 5 links, and modal fit at `360px`).
+- Backend was not modified in this increment.
+
+### Remaining limitations & features needing real hospital data
+- **Pending live TiDB integration:** Live TiDB connection currently fails with `ER_ACCESS_DENIED_ERROR` and was intentionally not modified.
+- **Verified hospital directory & contact actions:** Verified hospital addresses, phone numbers, live availability timestamps, and location-based hospital discovery require real hospital directory data and currently display an honest empty-state notice instead of fabricated contact details.
+- **No deployment or remote push:** Local verification only; Render/Vercel deployment and GitHub push remain unexecuted.
+
+---
+
+## Existing files (baseline inventory)
 
 - Backend: `backend/package.json`, `backend/package-lock.json`, `backend/tsconfig.json`, `backend/.env.example`, `backend/sql/schema.sql`, `backend/sql/seed.sql`
 - Backend source: Express app/database, equipment and auth controllers/routes, password/session helpers, auth/origin/error middleware, validators, and guarded migration runner.

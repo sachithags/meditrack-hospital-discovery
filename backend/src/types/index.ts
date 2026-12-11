@@ -52,7 +52,7 @@ export interface ApiSuccess<T> {
   meta?: { count: number };
 }
 
-export type ApiErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'DUPLICATE' | 'INTERNAL' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'RATE_LIMITED';
+export type ApiErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'DUPLICATE' | 'CONFLICT' | 'INTERNAL' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'RATE_LIMITED';
 
 export interface ApiErrorDetail {
   field: string;

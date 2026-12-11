@@ -6,6 +6,8 @@ import { pool } from './db';
 import { asyncHandler, errorHandler, AppError } from './middleware/errorHandler';
 import equipmentRouter from './routes/equipment';
 import authRouter from './routes/auth';
+import membershipsRouter from './routes/memberships';
+import publicDiscoveryRouter from './routes/publicDiscovery';
 import { configuredOrigins } from './middleware/origin';
 
 const app = express();
@@ -36,7 +38,9 @@ app.get(
 );
 
 app.use('/api/auth', authRouter);
+app.use('/api/memberships', membershipsRouter);
 app.use('/api/equipment', equipmentRouter);
+app.use('/api/public', publicDiscoveryRouter);
 
 app.use((_req, _res, next) => {
   next(new AppError('NOT_FOUND', 404, 'Route not found.'));

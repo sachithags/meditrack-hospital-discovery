@@ -96,6 +96,20 @@ export interface CurrentSession {
   hospitals: AuthorizedHospital[];
 }
 
+export type HospitalRole = 'Super Admin' | 'Hospital Admin' | 'Hospital Manager' | 'Department Manager' | 'Staff' | 'Viewer';
+
+export interface HospitalMembership {
+  membership_id: number;
+  user_id: number;
+  email: string;
+  full_name: string;
+  role: Exclude<HospitalRole, 'Super Admin'>;
+  department_id: number | null;
+  department_name: string | null;
+  is_active: boolean;
+  created_at?: string;
+}
+
 export const getCurrentSession = () => request<CurrentSession>('/api/auth/me');
 
 export const login = (credentials: { email: string; password: string }) =>
@@ -143,3 +157,11 @@ export const updateEquipment = (id: number, input: EquipmentInput) =>
 
 export const deleteEquipment = (id: number) =>
   request<{ id: number }>(`/api/equipment/${id}`, { method: 'DELETE' });
+
+export const listMemberships = () => request<HospitalMembership[]>('/api/memberships');
+
+export const createMembership = (input: { email: string; role: HospitalMembership['role']; department_id: number | null }) =>
+  request<HospitalMembership>('/api/memberships', { method: 'POST', body: JSON.stringify(input) });
+
+export const updateMembership = (id: number, input: Partial<Pick<HospitalMembership, 'role' | 'department_id' | 'is_active'>>) =>
+  request<HospitalMembership>(`/api/memberships/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
