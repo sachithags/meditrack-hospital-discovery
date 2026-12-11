@@ -137,7 +137,8 @@ Full request and response schemas are defined in [`openapi.yaml`](./openapi.yaml
 ### Preserved Operational & Auth Endpoints
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/health` | Verifies API and database connectivity |
+| `GET` | `/health` | Lightweight API liveness probe (no database query required) |
+| `GET` | `/ready` | Database readiness check (`SELECT 1`); returns `200` when connected or `503` when unavailable |
 | `POST` | `/api/auth/register`, `/login`, `/logout` | Hospital administrator onboarding and session lifecycle |
 | `GET` | `/api/auth/me` | Returns authenticated user and hospital memberships |
 | `GET`/`POST`/`PATCH` | `/api/memberships` | Hospital Admin role & membership management |

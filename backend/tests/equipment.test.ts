@@ -41,14 +41,34 @@ beforeEach(() => {
 });
 
 describe('MediTrack API', () => {
-  it('checks the database through the health endpoint', async () => {
-    execute.mockResolvedValueOnce(dbResult([]));
-
+  it('returns process liveness on /health without querying the database', async () => {
     const response = await request(app).get('/health');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok' });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('confirms database readiness on /ready when SELECT 1 succeeds', async () => {
+    execute.mockResolvedValueOnce(dbResult([]));
+
+    const response = await request(app).get('/ready');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'ready', database: 'connected' });
     expect(execute).toHaveBeenCalledWith('SELECT 1');
+  });
+
+  it('reports database unavailability accurately on /ready without leaking internal errors', async () => {
+    execute.mockRejectedValueOnce(
+      Object.assign(new Error('Access denied for user secret_user'), { code: 'ER_ACCESS_DENIED_ERROR' }),
+    );
+
+    const response = await request(app).get('/ready');
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ status: 'not_ready', database: 'unavailable' });
+    expect(JSON.stringify(response.body)).not.toMatch(/ER_ACCESS_DENIED_ERROR|secret_user/);
   });
 
   it('lists equipment with computed overdue fields and filters', async () => {

@@ -18,7 +18,7 @@ services:
       - key: DB_PASSWORD
         sync: false
       - key: DB_NAME
-        value: meditrack_db
+        value: meditrack_dev
       - key: DB_SSL
         value: "true"
       - key: CLIENT_URL

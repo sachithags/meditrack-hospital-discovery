@@ -281,4 +281,18 @@ describe('authentication boundary', () => {
     expect(response.headers['set-cookie'][0]).toContain('HttpOnly');
     expect(response.headers['set-cookie'][0]).toContain('Max-Age=0');
   });
+
+  it('trusts a single reverse-proxy hop so rate limiting works cleanly with X-Forwarded-For', async () => {
+    expect(app.get('trust proxy')).toBe(1);
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .set('Origin', 'http://localhost:3000')
+      .set('X-Forwarded-For', '203.0.113.42')
+      .send({ email: 'not-an-email', password: '' });
+
+    expect(response.status).toBe(400);
+    expect(response.headers['ratelimit']).toBeDefined();
+    expect(execute).not.toHaveBeenCalled();
+  });
 });

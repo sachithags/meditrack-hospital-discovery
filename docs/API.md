@@ -18,7 +18,8 @@ All `/api/public/*` routes are strictly `GET`-only (no `POST`, `PUT`, `PATCH`, o
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| `GET` | `/health` | Runs `SELECT 1`; returns `{ "status": "ok" }` on success. |
+| `GET` | `/health` | Lightweight process liveness probe; returns `{ "status": "ok" }` without querying the database. |
+| `GET` | `/ready` | Runs `SELECT 1`; returns HTTP `200` `{ "status": "ready", "database": "connected" }` on success or HTTP `503` `{ "status": "not_ready", "database": "unavailable" }` when DB is unavailable. |
 | `POST` | `/api/auth/register` | Creates a hospital and its first administrator when `HOSPITAL_REGISTRATION_SECRET` is configured. |
 | `POST` | `/api/auth/login` | Verifies credentials and issues an HttpOnly session cookie. |
 | `POST` | `/api/auth/logout` | Revokes the authenticated session and clears the cookie. |

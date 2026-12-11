@@ -11,6 +11,8 @@ import publicDiscoveryRouter from './routes/publicDiscovery';
 import { configuredOrigins } from './middleware/origin';
 
 const app = express();
+// Trust one reverse-proxy hop (Render) so express-rate-limit identifies client IPs without permissive trust.
+app.set('trust proxy', 1);
 
 const allowedOrigins = configuredOrigins();
 
@@ -29,13 +31,18 @@ app.use(
 );
 app.use(express.json());
 
-app.get(
-  '/health',
-  asyncHandler(async (_req, res) => {
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
+app.get('/ready', async (_req, res) => {
+  try {
     await pool.execute('SELECT 1');
-    res.status(200).json({ status: 'ok' });
-  }),
-);
+    res.status(200).json({ status: 'ready', database: 'connected' });
+  } catch {
+    res.status(503).json({ status: 'not_ready', database: 'unavailable' });
+  }
+});
 
 app.use('/api/auth', authRouter);
 app.use('/api/memberships', membershipsRouter);
